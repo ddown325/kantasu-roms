@@ -23,8 +23,20 @@
 
 // ===== Service Worker context =====
 if (typeof window === "undefined") {
+    // Static asset cache (icons + engine data files). Bump the suffix when
+    // same-URL content ever needs to be replaced - the activate handler
+    // deletes every cache that does not match the current name.
+    const STATIC_CACHE = "kantasu-static-v1";
+
     self.addEventListener("install", () => self.skipWaiting());
-    self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+    self.addEventListener("activate", (event) => {
+        const clean = self.caches ? caches.keys().then((keys) => {
+            // Drop caches from previous worker versions; the current one
+            // refills lazily on the next fetch.
+            return Promise.all(keys.filter((k) => k !== STATIC_CACHE).map((k) => caches.delete(k)));
+        }) : Promise.resolve();
+        event.waitUntil(Promise.all([clean, self.clients.claim()]));
+    });
 
     self.addEventListener("message", (event) => {
         if (event.data && event.data.type === "deregister") {
@@ -36,6 +48,44 @@ if (typeof window === "undefined") {
 
     self.addEventListener("fetch", (event) => {
         const r = event.request;
+
+        // ===== STATIC ASSET CACHE (cache-first for icons + engine data) =====
+        // Library icons and the engine's data files (emulator.min.js/css,
+        // cores, extractors) are immutable per URL: every content change
+        // ships under a new URL (?v= query or new .webp filenames), so a
+        // cached copy is always identical to the network copy. Serving them
+        // cache-first makes repeat visits instant instead of re-validating
+        // ~25MB of icons one by one behind GitHub Pages' 10-minute max-age.
+        // ROMs are deliberately EXCLUDED: the engine manages its own
+        // IndexedDB ROM cache, and double-caching multi-MB files in the
+        // CacheStorage would double the origin's storage footprint for no
+        // boot-time gain.
+        if (r.method === "GET" && r.mode !== "navigate") {
+            try {
+                const u = new URL(r.url);
+                if (u.origin === self.location.origin &&
+                        (u.pathname.indexOf("/icons/") !== -1 || u.pathname.indexOf("/data/") !== -1)) {
+                    event.respondWith(
+                        caches.open(STATIC_CACHE).then((cache) => {
+                            return cache.match(r).then((hit) => {
+                                if (hit) return hit;
+                                return fetch(r).then((resp) => {
+                                    // Only cache complete, OK responses
+                                    // (never errors / partials).
+                                    if (resp && resp.ok && resp.status === 200) {
+                                        try { cache.put(r, resp.clone()); } catch (e) {}
+                                    }
+                                    return resp;
+                                });
+                            });
+                        }).catch(() => fetch(r))
+                    );
+                    return;
+                }
+            } catch (e) { /* fall through to network */ }
+            return; // everything else (ROMs, saves API, etc.) passes through
+        }
+
         // Only rewrite navigation (document) requests. All other subresources
         // (ROMs, cores, wasm, scripts) are same-origin and pass through the
         // network untouched, so Range requests / streaming downloads keep working.
