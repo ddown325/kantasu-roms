@@ -26,7 +26,10 @@ if (typeof window === "undefined") {
     // Static asset cache (icons + engine data files). Bump the suffix when
     // same-URL content ever needs to be replaced - the activate handler
     // deletes every cache that does not match the current name.
-    const STATIC_CACHE = "kantasu-static-v1";
+    // v2 (2026-12): v11 icon set replaced the v10 icons at the same URLs -
+    // cache-first would have served the old tiles forever, so the bump
+    // forces one clean re-fetch of every cached asset.
+    const STATIC_CACHE = "kantasu-static-v2";
 
     self.addEventListener("install", () => self.skipWaiting());
     self.addEventListener("activate", (event) => {
