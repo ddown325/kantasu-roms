@@ -23,9 +23,11 @@
     <link rel="preload" as="script" href="data/loader.js?v=v10">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
+        /* v13 theme: re-dream palette - deep space navy, Dreamcast blue,
+           swirl orange for hover/active (matches the launcher). */
         :root {
-            --bg-primary: #0d0d0d; --bg-secondary: #1a1a1a; --accent: #9370db;
-            --text-primary: #ffffff; --text-secondary: #8a8a8a; --border: #2a2a2a;
+            --bg-primary: #01070f; --bg-secondary: #08090c; --accent: #216cdf;
+            --text-primary: #ffffff; --text-secondary: #8795a6; --border: #151619;
         }
         html, body { height: 100%; overflow: hidden; }
         body {
@@ -36,10 +38,10 @@
         .nav { background: var(--bg-secondary); border-bottom: 1px solid var(--border); padding: 0 24px; height: 50px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
         .nav-left { display: flex; align-items: center; gap: 20px; }
         .back-btn { color: var(--accent); text-decoration: none; font-size: 0.85rem; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; display: flex; align-items: center; gap: 8px; }
-        .back-btn:hover { color: #b06fd3; }
+        .back-btn:hover { color: #ffa500; }
         .game-name { font-size: 0.9rem; font-weight: 600; color: var(--text-primary); }
-        .perf-badge { background: rgba(147, 112, 219, 0.15); border: 1px solid rgba(147, 112, 219, 0.4); color: var(--accent); padding: 3px 10px; border-radius: 12px; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; font-family: inherit; cursor: pointer; }
-        .perf-badge:hover { background: rgba(147, 112, 219, 0.3); color: #b06fd3; }
+        .perf-badge { background: rgba(33, 108, 223, 0.15); border: 1px solid rgba(33, 108, 223, 0.4); color: #5b9bff; padding: 3px 10px; border-radius: 12px; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; font-family: inherit; cursor: pointer; }
+        .perf-badge:hover { background: rgba(33, 108, 223, 0.3); color: #ffa500; }
         .status-badge { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border); color: var(--text-secondary); padding: 3px 10px; border-radius: 12px; font-size: 0.7rem; font-weight: 600; letter-spacing: 1px; font-family: 'Consolas', 'Menlo', monospace; white-space: nowrap; }
         .status-badge.ok { border-color: rgba(76, 175, 80, 0.45); color: #66bb6a; background: rgba(76, 175, 80, 0.08); }
         .status-badge.warn { border-color: rgba(255, 152, 0, 0.45); color: #ffa726; background: rgba(255, 152, 0, 0.08); }
@@ -70,29 +72,29 @@
     }
     #save-toast button:hover { background: rgba(76,175,80,0.3); }
         /* Boot watchdog overlay - shown when a game fails to start */
-        #boot-panel { position: fixed; inset: 0; z-index: 9999; background: rgba(13, 13, 13, 0.92); display: flex; align-items: center; justify-content: center; }
+        #boot-panel { position: fixed; inset: 0; z-index: 9999; background: rgba(1, 7, 15, 0.92); display: flex; align-items: center; justify-content: center; }
         #boot-panel .panel { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; padding: 28px; max-width: 480px; width: calc(100% - 40px); box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
         #boot-panel h2 { font-size: 1.05rem; margin-bottom: 8px; color: var(--text-primary); }
         #boot-panel p { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 14px; line-height: 1.5; }
-        #boot-panel .phase { font-family: 'Consolas', 'Menlo', monospace; font-size: 0.78rem; color: var(--accent); background: rgba(147,112,219,0.1); border: 1px solid rgba(147,112,219,0.3); border-radius: 8px; padding: 8px 12px; margin-bottom: 14px; word-break: break-word; }
+        #boot-panel .phase { font-family: 'Consolas', 'Menlo', monospace; font-size: 0.78rem; color: #5b9bff; background: rgba(33,108,223,0.1); border: 1px solid rgba(33,108,223,0.3); border-radius: 8px; padding: 8px 12px; margin-bottom: 14px; word-break: break-word; }
         #boot-panel .errors { font-family: 'Consolas', 'Menlo', monospace; font-size: 0.72rem; color: #ff8a80; background: rgba(244,67,54,0.06); border: 1px solid rgba(244,67,54,0.25); border-radius: 8px; padding: 8px 12px; margin-bottom: 14px; max-height: 110px; overflow-y: auto; word-break: break-word; white-space: pre-wrap; }
         #boot-panel .btns { display: flex; gap: 10px; flex-wrap: wrap; }
         #boot-panel button { border: none; border-radius: 8px; padding: 10px 16px; font-size: 0.82rem; font-weight: 600; cursor: pointer; font-family: inherit; }
         #boot-panel .primary { background: var(--accent); color: #fff; }
-        #boot-panel .primary:hover { background: #b06fd3; }
+        #boot-panel .primary:hover { background: #ffa500; }
         #boot-panel .secondary { background: var(--bg-primary); color: var(--text-secondary); border: 1px solid var(--border); }
         #boot-panel .secondary:hover { color: var(--text-primary); }
         /* Tap-to-start overlay (autoplay policy): shown when the game is
            running but frozen because audio never got a user gesture. */
         #tap-start {
             position: fixed; inset: 0; z-index: 9998; cursor: pointer;
-            background: rgba(13, 13, 13, 0.55);
+            background: rgba(1, 7, 15, 0.55);
             display: flex; flex-direction: column; align-items: center; justify-content: center;
             gap: 10px; text-align: center;
         }
         #tap-start .play-circle {
             width: 84px; height: 84px; border-radius: 50%; font-size: 2.2rem; line-height: 84px;
-            background: var(--accent); color: #fff; box-shadow: 0 10px 40px rgba(147, 112, 219, 0.45);
+            background: var(--accent); color: #fff; box-shadow: 0 10px 40px rgba(33, 108, 223, 0.45);
         }
         #tap-start h3 { font-size: 1.25rem; font-weight: 700; color: var(--text-primary); }
         #tap-start p { font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5; }
@@ -107,7 +109,7 @@
             <div class="game-name" id="game-name">Loading...</div>
         </div>
         <div class="nav-right">
-            <span class="status-badge" id="fps-badge" title="Emulated frames per second (N64 full speed is 20-30 depending on the game)">-- fps</span>
+            <span class="status-badge" id="fps-badge" title="Emulated frames per second (full speed is 60 on Dreamcast, 20-30 on N64 depending on the game)">-- fps</span>
             <span class="status-badge" id="thread-badge" title="MT = multi-threaded emulation (SharedArrayBuffer active). ST = single-threaded fallback - try Chrome/Edge or a hard refresh.">…</span>
             <button class="perf-badge" id="engine-toggle" title="Switch the emulator engine. GlideN64 (Mupen64Plus-Next) is the default - best graphics. ParaLLEl N64 is the compatibility engine: 8MB Expansion Pak enabled + Glide64, which some rom hacks REQUIRE (broken graphics/freezes otherwise). Also try it if a game runs slowly. Reloads the game.">Engine: …</button>
             <span id="save-badge" class="pending" title="Persistent save status - your in-game saves AND your exact position (auto-resume state) are backed up to a dedicated database every 20-30 seconds and on page close. Reload and you resume exactly where you left off. Click to back up now">save: …</span>
@@ -572,6 +574,34 @@
             var gameLower = gameName.toLowerCase();
 
             // ===== DEFAULT CONTROLLER MAPPINGS =====
+            // v13: Dreamcast games get their own scheme. The flycast core
+            // maps the STANDARD libretro joypad ids to the DC pad:
+            //   id 0=B, 1=Y, 3=Start, 4-7=D-Pad, 8=A, 9=X, 10=L, 11=R,
+            //   16-19=analog stick. Keyboard layout matches the site's N64
+            //   style: WASD stick, Z/X/C/V face buttons (A/B/X/Y), Q/E
+            //   triggers, Enter start, arrows D-pad.
+            if (SYSTEM === 'dc') {
+                window.EJS_defaultControls = {
+                    0: {
+                        0:  { value: 'x',           value2: 'BUTTON_2' },           // DC B
+                        1:  { value: 'v',           value2: 'BUTTON_4' },           // DC Y
+                        3:  { value: 'enter',       value2: 'START' },              // Start
+                        4:  { value: 'up arrow',    value2: 'DPAD_UP' },            // D-Pad Up
+                        5:  { value: 'down arrow',  value2: 'DPAD_DOWN' },          // D-Pad Down
+                        6:  { value: 'left arrow',  value2: 'DPAD_LEFT' },          // D-Pad Left
+                        7:  { value: 'right arrow', value2: 'DPAD_RIGHT' },        // D-Pad Right
+                        8:  { value: 'z',           value2: 'BUTTON_1' },           // DC A (jump/action)
+                        9:  { value: 'c',           value2: 'BUTTON_3' },           // DC X
+                        10: { value: 'q',           value2: 'LEFT_TOP_SHOULDER' },  // L trigger
+                        11: { value: 'e',           value2: 'RIGHT_TOP_SHOULDER' }, // R trigger
+                        16: { value: 'd', value2: 'LEFT_STICK_X:+1' },            // Stick Right
+                        17: { value: 'a', value2: 'LEFT_STICK_X:-1' },            // Stick Left
+                        18: { value: 's', value2: 'LEFT_STICK_Y:+1' },            // Stick Down
+                        19: { value: 'w', value2: 'LEFT_STICK_Y:-1' }             // Stick Up
+                    },
+                    1: {}, 2: {}, 3: {}
+                };
+            } else
             // v12.1: the SM64 scheme (WASD movement + Z/X/C buttons + IJKL
             // camera + Q/E + Enter) is now the DEFAULT for every SM64-based
             // rom hack in the library - not just hacks whose title happens
@@ -599,7 +629,10 @@
             var isZelda = gameLower.includes('zelda') || gameLower.includes('ocarina') || gameLower.includes('majora');
             var isPoke = gameLower.includes('pokemon');
             var isSM64Title = gameLower.includes('mario 64') || gameLower.includes('sm64') || gameLower.includes('super mario');
-            var isSM64 = isSM64Title || (!isBanjo && !isZelda && !isPoke);
+            // N64-only chain: Dreamcast games already got their scheme above
+            // (SYSTEM === 'dc' branch) - the title-based N64 schemes must
+            // never overwrite it, so the whole chain is gated on n64.
+            var isSM64 = (SYSTEM !== 'dc') && (isSM64Title || (!isBanjo && !isZelda && !isPoke));
             if (isSM64) {
                 // SM64 Controls:
                 // A Button (Jump): C
@@ -838,7 +871,7 @@
             }
             if (saveBadge) saveBadge.addEventListener('click', saveNow);
 
-            // ===== AUTO-RESUME STATE (slot 0) =====
+            // ===== AUTO-RESUME STATE (per-engine slots) =====
             // "Export where the user was, import on reload." The SRAM mirror
             // above only preserves IN-GAME saves (save files the game itself
             // writes). This layer snapshots the ENTIRE emulator state - the
@@ -846,7 +879,22 @@
             // exit, then re-imports it automatically on the next launch, so
             // a reload lands the player exactly where they left off without
             // touching an in-game save point.
-            var AUTO_SLOT = 0;
+            //
+            // v13: SAVES GO THROUGH ALL ENGINES. Save states are core-format
+            // specific (a GlideN64 state cannot load into ParaLLEl and vice
+            // versa), so each ENGINE keeps its OWN auto-resume + manual state
+            // slots for the same game:
+            //   m64p (GlideN64): auto slot 0,   manual slot 1
+            //   p64  (ParaLLEl): auto slot 100, manual slot 101
+            //   fly  (Flycast):  auto slot 200, manual slot 201
+            // Switching engines no longer discards a resume point: play SM64
+            // on GlideN64, switch to ParaLLEl (fresh boot there, SRAM carries
+            // over - in-game saves are engine-independent), switch back to
+            // GlideN64 and the exact resume point is still waiting.
+            var AUTO_SLOTS = { m64p: 0, p64: 100, fly: 200 };
+            var MANUAL_SLOTS = { m64p: 1, p64: 101, fly: 201 };
+            var AUTO_SLOT = AUTO_SLOTS[EMU] || 0;       // this engine's auto slot
+            var MANUAL_SLOT = MANUAL_SLOTS[EMU] || 1;    // this engine's manual slot
             var autoStateTimer = null;
             var autoStateBusy = false;     // a capture is being written
             var autoStateResumed = false;  // we already resumed this session
@@ -897,14 +945,17 @@
                 } catch (e) {}
             }
 
-            // Delete the auto-resume state and reload WITHOUT resuming:
-            // the "Start Fresh" escape hatch. ?fresh=1 also guards against
-            // the current session's 30s timer re-writing a state before the
-            // reload completes.
+            // Delete the auto-resume states of EVERY engine for this game and
+            // reload WITHOUT resuming: the "Start Fresh" escape hatch. ?fresh=1
+            // also guards against the current session's 30s timer re-writing
+            // a state before the reload completes.
             function startFresh() {
                 if (!SAVE_KEY || !window.KantasuSaves) { location.reload(); return; }
                 try {
-                    KantasuSaves.deleteState(KantasuSaves.stateKey(SAVE_KEY, AUTO_SLOT)).then(function () {
+                    var slots = [AUTO_SLOTS.m64p, AUTO_SLOTS.p64, AUTO_SLOTS.fly];
+                    Promise.all(slots.map(function (sl) {
+                        return KantasuSaves.deleteState(KantasuSaves.stateKey(SAVE_KEY, sl)).catch(function () {});
+                    })).then(function () {
                         var u = new URL(window.location.href);
                         u.searchParams.set('fresh', '1');
                         location.href = u.href;
@@ -925,16 +976,14 @@
             // game reboots clean automatically instead of dying silently.
             function autoResume() {
                 if (autoStateResumed || !SAVE_KEY || !window.KantasuSaves) return;
-                KantasuSaves.getAutoState(SAVE_KEY).then(function (rec) {
+                // v13: per-engine slots mean the record we read here was made
+                // by THIS engine (m64p slot 0 / p64 slot 100 / fly slot 200).
+                // The other engine's resume point is untouched in its own
+                // slot - saving truly goes through all engines now. Old
+                // cross-core states (mismatched core tag in THIS slot, from
+                // the pre-v13 single-slot era) are still dropped for safety.
+                KantasuSaves.getAutoState(SAVE_KEY, AUTO_SLOT).then(function (rec) {
                     if (!rec || !rec.data || !rec.data.byteLength) return;
-                    // Cross-core guard: save states are core-build specific
-                    // - loading a state captured on a different core
-                    // corrupts or hard-freezes the game. States are tagged
-                    // with the exact core; untagged states are from the
-                    // pre-4.3 (4.2.3) era, and 'p64'-tagged states came
-                    // from the lite core that v6 removed. Drop anything
-                    // that does not match - the 30s capture timer
-                    // re-creates the point immediately.
                     var wantCore = STATE_CORE_TAG;
                     var recCore = rec.core || '423'; // untagged = 4.2.3 era
                     if (recCore !== wantCore) {
@@ -1061,8 +1110,9 @@
                         shotPromise.then(function (shot) {
                             return KantasuSaves.putState(SAVE_KEY, {
                                 gameName: SAVE_META.gameName,
-                                screenshot: shot
-                            }, buf, 1);
+                                screenshot: shot,
+                                core: STATE_CORE_TAG
+                            }, buf, MANUAL_SLOT);
                         }).then(function () {
                             saveToast('Save state saved + backed up');
                         }).catch(function () {});
@@ -1082,19 +1132,22 @@
                     });
                 } catch (e) {}
 
-                // Load state pressed - vetoed too, so we own the flow:
-                // the player's MANUAL save state (slot 1) first, then the
-                // auto-resume state (slot 0), else the emulator's browser
-                // copy, else fall back to a file picker.
+                // Load state pressed - vetoed too, so we own the flow.
+                // v13: per-engine states - the player's MANUAL save state
+                // for THIS engine first, then this engine's auto-resume
+                // state, else the emulator's browser copy, else a file
+                // picker. A state made on another engine is never loaded
+                // into this one (that hard-freezes the core).
                 try {
                     EJS_emulator.on("loadState", function () {
                         KantasuSaves.getStates(SAVE_KEY).then(async function (states) {
-                            var manual = states && states.length
-                                ? states.filter(function (s) { return s.slot !== 0; })
+                            var mine = (states && states.length)
+                                ? states.filter(function (s) {
+                                    return s.slot === MANUAL_SLOT || s.slot === AUTO_SLOT;
+                                  })
                                 : [];
-                            var auto = states && states.length
-                                ? states.filter(function (s) { return s.slot === 0; })
-                                : [];
+                            var manual = mine.filter(function (s) { return s.slot === MANUAL_SLOT; });
+                            var auto = mine.filter(function (s) { return s.slot === AUTO_SLOT; });
                             var chosen = manual.length ? manual[0].data
                                        : auto.length ? auto[0].data : null;
                             if (!chosen) {
@@ -1157,6 +1210,27 @@
             // ===== EMULATOR CONFIG =====
             EJS_player = '#game';
 
+            // ===== SYSTEM DETECTION (v13: Dreamcast support) =====
+            // The site now runs TWO consoles: Nintendo 64 (mupen64plus_next +
+            // parallel_n64 cores) and Sega Dreamcast (the flycast core,
+            // built for EmulatorJS in v13 with HLE BIOS - no BIOS download
+            // required). Detection order: explicit ?sys= param, then the
+            // rom path (/dc-roms/ folder), then the rom FILE EXTENSION
+            // (.cdi/.gdi/.chd/.cue/.iso/.elf - covers uploads too).
+            var SYSTEM = (function () {
+                var p = (params.get('sys') || '').toLowerCase();
+                if (p === 'dc' || p === 'dreamcast') return 'dc';
+                var raw = (typeof romUrl === 'string')
+                    ? romUrl.split('?')[0]
+                    : ((romUrl && typeof romUrl.name === 'string') ? romUrl.name : '');
+                raw = raw.toLowerCase();
+                if (raw.indexOf('/dc-roms/') !== -1 || raw.indexOf('dc-roms') === 0) return 'dc';
+                if (/\.(cdi|gdi|chd|cue|iso|elf|bin)(\?|$)/.test(raw) && raw.indexOf('dreamcast') !== -1) return 'dc';
+                if (/\.(cdi|gdi)(\?|$)/.test(raw)) return 'dc'; // .cdi/.gdi are Dreamcast-only formats
+                return 'n64';
+            })();
+            window.__KANTASU_SYSTEM = SYSTEM;
+
             // ===== EMULATOR ENGINE SELECTION (v12: the RIGHT core per game) =====
             // The site ships TWO N64 cores now. Different rom hacks are broken
             // on different cores - the classic example: SM64 Last Impact
@@ -1166,10 +1240,12 @@
             // enabled, which several hacks need. So each game gets the
             // engine it actually needs - and the player can switch at any
             // time from the "Engine" button (persisted per game, beats the
-            // routing).
+            // routing) UNLESS the game is engine-locked (v13: games verified
+            // broken on an engine can no longer be switched to it).
             var CORE_INFO = {
                 m64p: { id: 'mupen64plus_next', tag: '43:m64n', short: 'GlideN64', name: 'Mupen64Plus-Next (GlideN64)' },
-                p64:  { id: 'parallel_n64',     tag: '43:p64',  short: 'ParaLLEl', name: 'ParaLLEl N64 (Glide64)' }
+                p64:  { id: 'parallel_n64',     tag: '43:p64',  short: 'ParaLLEl', name: 'ParaLLEl N64 (Glide64)' },
+                fly:  { id: 'flycast',          tag: 'fly:v1',  short: 'Flycast',  name: 'Flycast (Dreamcast)' }
             };
             // Games BROKEN on their default engine -> routed to the other
             // one at launch. Keyed by clean rom basename, lowercase,
@@ -1178,6 +1254,21 @@
                 // SM64 Last Impact: broken on GLideN64 (black screen class);
                 // the hack community's standard advice is ParaLLEl N64, which
                 // runs it with default settings (libretro forum, verified).
+                'sm64 last impact': 'p64'
+            };
+            // v13 ENGINE LOCKS: games VERIFIED broken (or visually wrong) on
+            // one engine are LOCKED to the good one - the Engine toggle is
+            // disabled for them so a player can never switch into a broken
+            // state. Key = rom basename (same format as GAME_CORE_FIX),
+            // value = the ONLY allowed engine.
+            //   - 'super mario 64' (the OG rom): renders at 1/4 screen size
+            //     on ParaLLEl N64 (the classic ParaLLEl resync/letterbox
+            //     bug this site's first watchdog was built around) - locked
+            //     to GlideN64, where it is flawless.
+            //   - 'sm64 last impact': broken on GlideN64 (black screen + core
+            //     crash) - locked to ParaLLEl.
+            var ENGINE_LOCKS = {
+                'super mario 64': 'm64p',
                 'sm64 last impact': 'p64'
             };
             var romPathClean0 = (typeof romUrl === 'string')
@@ -1189,18 +1280,75 @@
             // match the fix table).
             var romBasename0 = romPathClean0.split('/').pop() || '';
             try { romBasename0 = decodeURIComponent(romBasename0); } catch (e) {}
-            var ROM_KEY_LC = romBasename0.toLowerCase().replace(/\.(zip|z64|n64|v64|7z)$/, '');
-            var EMU = 'm64p';
+            var ROM_KEY_LC = romBasename0.toLowerCase().replace(/\.(zip|z64|n64|v64|7z|cdi|gdi|chd|cue|iso|elf)$/, '');
+            // v13.1: repo roms use hyphenated filenames (super-mario-64.zip)
+            // while the lock/fix tables are written with spaces. Match BOTH
+            // the raw key and the hyphen/underscore-normalized one, or the
+            // SM64 lock silently never engaged (the 1/4-screen ParaLLEl bug
+            // stayed reachable).
+            var ROM_KEY_NORM = ROM_KEY_LC.replace(/[-_]+/g, ' ');
+            function tableGet(tbl) {
+                return tbl[ROM_KEY_LC] || tbl[ROM_KEY_NORM];
+            }
+            var EMU = (SYSTEM === 'dc') ? 'fly' : 'm64p';
+            var ENGINE_LOCK = null; // set when this game is locked to one engine
             (function () {
+                if (SYSTEM === 'dc') return; // flycast is the only Dreamcast engine
+                if (tableGet(ENGINE_LOCKS)) {
+                    // v13: a locked game ignores ?core= overrides, saved prefs
+                    // AND the routing table - the lock always wins. A stale
+                    // localStorage pref from the pre-lock era is cleaned up.
+                    ENGINE_LOCK = tableGet(ENGINE_LOCKS);
+                    EMU = ENGINE_LOCK;
+                    try { localStorage.removeItem('kantasu_engine_' + ROM_KEY_LC); } catch (e) {}
+                    window.__kantasu_engine_locked = true;
+                    return;
+                }
                 var p = (params.get('core') || '').toLowerCase();
                 if (p === 'p64' || p === 'parallel_n64' || p === 'parallel') { EMU = 'p64'; return; }
                 if (p === 'm64p' || p === 'mupen64plus_next' || p === 'mupen') { EMU = 'm64p'; return; }
                 var saved = null;
                 try { saved = localStorage.getItem('kantasu_engine_' + ROM_KEY_LC); } catch (e) {}
                 if (saved === 'p64' || saved === 'm64p') { EMU = saved; return; }
-                if (GAME_CORE_FIX[ROM_KEY_LC]) {
-                    EMU = GAME_CORE_FIX[ROM_KEY_LC];
+                if (tableGet(GAME_CORE_FIX)) {
+                    EMU = tableGet(GAME_CORE_FIX);
                     window.__kantasu_engine_auto = true; // show a one-time notice
+                }
+            })();
+            // ===== v13 RUNTIME ENGINE LOCKS =====
+            // "If an engine has an error on a game, don't allow the engine to
+            // swap (into it)." The boot watchdog below records which engine
+            // failed to start a game; a game that failed TWICE on an engine
+            // is auto-switched + pinned to the other one (the Engine toggle
+            // then behaves exactly like a verified lock), and the toggle
+            // refuses to switch into an engine that errored even once. A
+            // successful boot wipes the record for that engine, so a one-off
+            // network blip never strands a game.
+            function engineFailKey(engine) { return 'kantasu_engine_fail_' + ROM_KEY_LC + '_' + engine; }
+            function engineFailCount(engine) {
+                try { return parseInt(localStorage.getItem(engineFailKey(engine)) || '0', 10) || 0; } catch (e) { return 0; }
+            }
+            function markEngineFail(engine) {
+                if (SYSTEM === 'dc' || !engine) return;
+                try { localStorage.setItem(engineFailKey(engine), String(engineFailCount(engine) + 1)); } catch (e) {}
+            }
+            function clearEngineFails(engine) {
+                try { localStorage.removeItem(engineFailKey(engine)); } catch (e) {}
+            }
+            (function () {
+                if (SYSTEM === 'dc' || ENGINE_LOCK) return;
+                if (engineFailCount(EMU) >= 2) {
+                    var alt = (EMU === 'm64p') ? 'p64' : 'm64p';
+                    if (engineFailCount(alt) < 2) {
+                        // The OTHER engine works (or is at least unproven-bad):
+                        // pin the game there permanently.
+                        EMU = alt;
+                        ENGINE_LOCK = alt;
+                        window.__kantasu_engine_runtime_lock = true;
+                        try { localStorage.removeItem('kantasu_engine_' + ROM_KEY_LC); } catch (e) {}
+                        console.warn('[kantasu] engine ' + CORE_INFO[alt === 'm64p' ? 'p64' : 'm64p'].name +
+                            ' failed to boot this game twice - locked to ' + CORE_INFO[alt].name);
+                    }
                 }
             })();
             // Diagnostics: expose the engine decision for debugging + tests.
@@ -1261,7 +1409,13 @@
             var isBigRom = false;
             if (romLower.indexOf('dream 64') !== -1 ||
                 romLower.indexOf('b3313') !== -1 ||
-                romLower.indexOf('nostalgia trip') !== -1) {
+                romLower.indexOf('nostalgia trip') !== -1 ||
+                // v13: the two new 64 MiB hacks sit exactly ON the stock
+                // core's 64 MiB cart cap - route them to the bigrom build
+                // (same core, 256 MiB cap) instead of gambling on a
+                // boundary comparison inside M64CMD_ROM_OPEN.
+                romLower.indexOf('ztar attack') !== -1 ||
+                romLower.indexOf('star revenge') !== -1) {
                 isBigRom = true;
             }
             try {
@@ -1285,6 +1439,21 @@
             var p64MtUrl = EJS_pathtodata + 'cores/parallel_n64-thread-wasm.data?v=' + P64_VER;
             var p64LegSt = EJS_pathtodata + 'cores/parallel_n64-legacy-wasm.data?v=' + P64_VER;
             var p64LegMt = EJS_pathtodata + 'cores/parallel_n64-thread-legacy-wasm.data?v=' + P64_VER;
+            // v13: Flycast (Sega Dreamcast) core - built from libretro/flycast
+            // for this site's EmulatorJS 4.3 engine (same .data package format,
+            // core.json inside declares the Dreamcast file extensions and the
+            // HLE-BIOS default, so no BIOS download is ever needed).
+            // v13.1: BOTH core slots are pinned to the verified
+            // single-threaded build. It boots + renders clean (link is
+            // ERROR_ON_UNDEFINED_SYMBOLS=1-verified, no unresolved wasm
+            // imports), has no pthread-pool to deadlock, and works on every
+            // browser incl. Safari. The threaded build exists in the build
+            // tree but wedged in headless testing - re-verify on real GPU
+            // hardware before shipping it. EJS loads whichever key it asks
+            // for; both resolve to the same safe bytes.
+            var FLY_VER = 'flyv2st';
+            var flyStUrl = EJS_pathtodata + 'cores/flycast-wasm.data?v=' + FLY_VER;
+            var flyMtUrl = flyStUrl; // pinned to the verified ST build (see above)
             window.EJS_paths = {
                 'mupen64plus_next-thread-wasm.data': coreMtUrl,
                 'mupen64plus_next-wasm.data': coreStUrl,
@@ -1292,13 +1461,15 @@
                 'parallel_n64-thread-wasm.data': p64MtUrl,
                 'parallel_n64-legacy-wasm.data': p64LegSt,
                 'parallel_n64-thread-legacy-wasm.data': p64LegMt,
+                'flycast-wasm.data': flyStUrl,
+                'flycast-thread-wasm.data': flyMtUrl,
                 'extract7z.js': EJS_pathtodata + 'compression/extract7z.js?v=' + ASSET_VER,
                 'extractzip.js': EJS_pathtodata + 'compression/extractzip.js?v=' + ASSET_VER
             };
             EJS_startOnLoaded = true;
             EJS_volume = 1;
             EJS_AdUrl = '';
-            EJS_color = '#9370db';
+            EJS_color = '#216cdf';
             EJS_disableAutoLang = true;
             EJS_language = 'en-US';
 
@@ -1400,7 +1571,9 @@
                     // core (version-busted absolute), so the cache key matches.
                     var coreUrl = (EMU === 'p64')
                         ? (window.EJS_threads ? p64MtUrl : p64StUrl)
-                        : (window.EJS_threads ? coreMtUrl : coreStUrl);
+                        : (EMU === 'fly')
+                            ? (window.EJS_threads ? flyMtUrl : flyStUrl)
+                            : (window.EJS_threads ? coreMtUrl : coreStUrl);
                     ejsCacheHas(coreUrl).then(function (hit) {
                         if (!hit) fetch(coreUrl, { priority: 'high' }).catch(function () {});
                     });
@@ -1430,17 +1603,51 @@
             // Engine switch button: cycles GlideN64 <-> ParaLLEl for THIS
             // game (persisted per game; the ?core= URL param is kept in
             // sync so a reload after the toggle keeps the same engine).
+            // v13: DISABLED for engine-locked games (verified broken on the
+            // other engine - the player can't switch into a broken state),
+            // and hidden entirely for Dreamcast (one engine: Flycast).
             var engineBtn = document.getElementById('engine-toggle');
             if (engineBtn) {
+                if (SYSTEM === 'dc') {
+                    engineBtn.style.display = 'none'; // Flycast is the only DC engine
+                } else if (ENGINE_LOCK) {
+                    engineBtn.disabled = true;
+                    engineBtn.style.opacity = '0.45';
+                    engineBtn.style.cursor = 'not-allowed';
+                    engineBtn.title = 'This game is locked to the ' + CORE_INFO[EMU].short +
+                        ' engine - it is broken on the other one, so switching is disabled. ' +
+                        (EMU === 'm64p'
+                            ? 'ParaLLEl N64 renders this game at 1/4 of the screen size.'
+                            : 'GlideN64 black-screens and crashes on this rom hack.');
+                } else {
+                    engineBtn.addEventListener('click', function () {
+                        var next = (EMU === 'm64p') ? 'p64' : 'm64p';
+                        // v13: never switch into an engine that errored on
+                        // this game before - the swap is refused instead.
+                        if (engineFailCount(next) > 0) {
+                            saveToastAction('The ' + CORE_INFO[next].short +
+                                ' engine failed to load this game before - switching to it is blocked', null, null, false);
+                            return;
+                        }
+                        try { localStorage.setItem('kantasu_engine_' + ROM_KEY_LC, next); } catch (e) {}
+                        var u = new URL(window.location.href);
+                        u.searchParams.set('core', next);
+                        window.location.href = u.href;
+                    });
+                }
                 engineBtn.textContent = 'Engine: ' + CORE_INFO[EMU].short;
-                engineBtn.addEventListener('click', function () {
-                    var next = (EMU === 'm64p') ? 'p64' : 'm64p';
-                    try { localStorage.setItem('kantasu_engine_' + ROM_KEY_LC, next); } catch (e) {}
-                    var u = new URL(window.location.href);
-                    u.searchParams.set('core', next);
-                    window.location.href = u.href;
-                });
-                if (window.__kantasu_engine_auto) {
+                if (window.__kantasu_engine_locked) {
+                    try {
+                        console.info('[kantasu] engine: ' + CORE_INFO[EMU].name + ' (LOCKED - verified broken on the other engine)');
+                        saveToastAction('This game is locked to the ' + CORE_INFO[EMU].short + ' engine (the other one is broken on it)', null, null, false);
+                    } catch (e) {}
+                } else if (window.__kantasu_engine_runtime_lock) {
+                    try {
+                        console.info('[kantasu] engine: ' + CORE_INFO[EMU].name + ' (runtime lock - the other engine failed to boot this game)');
+                        saveToastAction('This game now runs on the ' + CORE_INFO[EMU].short +
+                            ' engine - the other one failed to boot it twice, so it stays pinned here', null, null, false);
+                    } catch (e) {}
+                } else if (window.__kantasu_engine_auto) {
                     try {
                         console.info('[kantasu] engine: ' + CORE_INFO[EMU].name + ' (auto-selected for this game - the other engine is broken on it)');
                         saveToastAction('This game runs on the ' + CORE_INFO[EMU].short + ' engine (switched automatically - the other one is broken on this game)', null, null, false);
@@ -1737,6 +1944,10 @@
                 // panel below: Safe Mode / Clear Cache + retry.)
                 if (elapsed > 45000) {
                     clearInterval(bootTimer);
+                    // v13 runtime engine lock: this engine failed to boot the
+                    // game in a reasonable window - remember it, so two
+                    // failures pin the game to the other engine for good.
+                    if (!window.EJS_emulator || !EJS_emulator.started) markEngineFail(EMU);
                     showBootPanel();
                 }
             }, 2000);
@@ -1767,7 +1978,12 @@
                         }
                     } catch (e) {}
                 }
-                // Live fps readout from the core's own frame counter
+                // Live fps readout from the core's own frame counter.
+                // v13: the "full speed" threshold is per-system - Dreamcast
+                // runs at 60 (NTSC) / 50 (PAL), N64 at 20-30 depending on
+                // the game. The badge goes green only at that system's
+                // target so a real drop is always visible.
+                var FPS_TARGET = (SYSTEM === 'dc') ? 57 : 19; // ~5% tolerance below nominal
                 var lastFrame = null, lastTime = null;
                 setInterval(function () {
                     checkHeap();
@@ -1780,7 +1996,7 @@
                             var fps = (f - lastFrame) / ((now - lastTime) / 1000);
                             if (fpsBadge && isFinite(fps)) {
                                 fpsBadge.textContent = Math.max(0, Math.round(fps)) + ' fps';
-                                fpsBadge.className = 'status-badge ' + (fps >= 19 ? 'ok' : 'warn');
+                                fpsBadge.className = 'status-badge ' + (fps >= FPS_TARGET ? 'ok' : 'warn');
                             }
                         }
                         lastFrame = f; lastTime = now;
@@ -1792,6 +2008,10 @@
             // Fires once the game is actually running (wired by loader.js).
             window.EJS_onGameStart = function () {
                 attachSaveListeners();
+                // v13 runtime engine locks: this engine just booted the game
+                // fine - wipe its failure record so a past network blip
+                // never keeps an engine blocked for this game.
+                clearEngineFails(EMU);
 
                 // ===== VIDEO SURFACE LOCK v4 - the "zoomed in / 1/4 screen" fix =====
                 // How the video pipeline ACTUALLY works (verified against
@@ -2052,12 +2272,15 @@
                 // recovery UI for a genuinely stalled boot.)
 
                 // "Start Fresh" flow: ?fresh=1 means do NOT auto-resume.
-                // Delete the stored auto state (so this session's 30s timer
-                // doesn't resurrect the old position) and clean the param
-                // out of the URL so a normal reload later resumes normally.
+                // Delete the stored auto state of EVERY engine (so this
+                // session's 30s timer doesn't resurrect the old position)
+                // and clean the param out of the URL so a normal reload
+                // later resumes normally.
                 if (params.get('fresh') === '1' && SAVE_KEY && window.KantasuSaves) {
                     try {
-                        KantasuSaves.deleteState(KantasuSaves.stateKey(SAVE_KEY, AUTO_SLOT));
+                        [AUTO_SLOTS.m64p, AUTO_SLOTS.p64, AUTO_SLOTS.fly].forEach(function (sl) {
+                            KantasuSaves.deleteState(KantasuSaves.stateKey(SAVE_KEY, sl)).catch(function () {});
+                        });
                         var cleanUrl = new URL(window.location.href);
                         cleanUrl.searchParams.delete('fresh');
                         cleanUrl.searchParams.delete('rec');
@@ -2295,7 +2518,40 @@
                 'parallel-n64-vcache-vbo': 'enabled',
                 'parallel-n64-filtering': 'automatic'
             };
-            EJS_defaultOptions = (EMU === 'p64') ? P64_OPTS : M64P_OPTS;
+            // v13: Flycast (Sega Dreamcast) core options. Tuned for constant
+            // full speed (DC native = 60 fps NTSC / 50 PAL):
+            //   - HLE BIOS (reios): boots WITHOUT any BIOS download
+            //   - native 480p internal resolution (no upscale tax)
+            //   - fast GD-ROM loading (short boot, no fake hitching)
+            //   - auto frame skip available in the settings menu if a weak
+            //     GPU still dips (off by default - full quality)
+            //   - HLE audio (the AICA DSP in HLE) + per-game VMU saves on
+            // v13.1: threaded rendering is OFF until the threaded Flycast core
+            // ships (both core slots are pinned to the verified single-
+            // threaded build). On the ST core it spawned a worker that could
+            // never be scheduled, hard-freezing the tab right at game start.
+            var FLYCAST_OPTS = {
+                'reicast_system': 'dreamcast',
+                // HLE BIOS - no dc_boot.bin/dc_flash.bin download ever needed
+                'reicast_use_real_bios': 'disabled',
+                'reicast_threaded_rendering': 'disabled',
+                // Native resolution = the full-speed path
+                'reicast_internal_resolution': '480p',
+                // Faster disc loading without breaking games
+                'reicast_gdrom_fast_loading': 'enabled',
+                // Full frames by default; players on weak GPUs can raise
+                // frame skip from the emulator settings menu.
+                'reicast_frame_skipping': 'disabled',
+                // HLE emulation of Katana SDK routines = same results, less
+                // host CPU (a real speed win for browser WASM)
+                'reicast_hle_emulation': 'enabled',
+                'reicast_region': 'Default',
+                'reicast_language': 'Default',
+                // Analog stick deadzone matchs the N64 defaults
+                'reicast_analog_stick_deadzone': '15%',
+                'reicast_trigger_deadzone': '0%'
+            };
+            EJS_defaultOptions = (EMU === 'p64') ? P64_OPTS : (EMU === 'fly') ? FLYCAST_OPTS : M64P_OPTS;
             // Force the MODERN (WebGL2) core build for whichever engine is
             // active. EmulatorJS 4.3 has a bug where the core-report JSON
             // (which carries defaultWebGL2 flags) is never parsed
