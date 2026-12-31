@@ -162,11 +162,13 @@
                   .sort(function (a, b) { return b.createdAt - a.createdAt; });
     }
 
-    /** The auto-resume state (slot 0): the exact point the player left off. */
-    async function getAutoState(gameKey) {
+    /** The auto-resume state (default slot 0): the exact point the player left off.
+     * v13: per-engine slots - pass the engine's auto slot (m64p 0, p64 100,
+     * fly 200) so each engine keeps its own resume point. */
+    async function getAutoState(gameKey, slot) {
         if (!gameKey) return null;
         await openDB();
-        return promisify(tx('states', 'readonly').get(stateKey(gameKey, 0)));
+        return promisify(tx('states', 'readonly').get(stateKey(gameKey, (typeof slot === 'number') ? slot : 0)));
     }
 
     async function deleteState(key) {
