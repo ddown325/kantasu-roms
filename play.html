@@ -15,6 +15,12 @@
          verified against loader.js resolvePath(). -->
     <link rel="modulepreload" href="data/emulator.min.js">
     <link rel="preload" as="style" href="data/emulator.min.css">
+    <!-- v11: loader.js itself was only fetched at the END of body parse
+         (dynamic script element). Preloading it here starts the request
+         during head parse - the exact same URL the loader tag builds
+         (data/loader.js?v=v10), so the later script element resolves from
+         the warm cache and boot loses one more serial round trip. -->
+    <link rel="preload" as="script" href="data/loader.js?v=v10">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         :root {
@@ -1329,14 +1335,14 @@
                     // (version-busted absolute), so the cache key matches.
                     var coreUrl = window.EJS_threads ? coreMtUrl : coreStUrl;
                     ejsCacheHas(coreUrl).then(function (hit) {
-                        if (!hit) fetch(coreUrl).catch(function () {});
+                        if (!hit) fetch(coreUrl, { priority: 'high' }).catch(function () {});
                     });
                     // Repo ROMs with a clean URL string; uploaded Files and
                     // query-carrying URLs (already fetched page-side into a
                     // File) are local blobs - nothing to prefetch.
                     if (typeof romUrl === 'string' && !/^(blob:|data:)/.test(romUrl)) {
                         ejsCacheHas(romUrl).then(function (hit) {
-                            if (!hit) fetch(romUrl).catch(function () {});
+                            if (!hit) fetch(romUrl, { priority: 'high' }).catch(function () {});
                         });
                     }
                 } catch (e) {}
