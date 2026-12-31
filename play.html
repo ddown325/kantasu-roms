@@ -152,6 +152,30 @@
          runs its threaded core (EJS_threads), moving emulation off the main
          thread - the single biggest lag fix. Reloads the page once on the very
          first visit, then the flag in sessionStorage stops further reloads. -->
+    <script>
+    // ?gldebug=1: capture every WebGL shader/program info log into
+    // window.__glErrors - the diagnostic that named the Dreamcast core's
+    // GLSL dialect bug. Zero cost when the param is absent.
+    if (new URLSearchParams(window.location.search).get('gldebug') === '1') {
+        window.__glErrors = [];
+        (function () {
+            function hookCtx(C) {
+                if (!C) return;
+                var p = C.prototype;
+                ['getShaderInfoLog', 'getProgramInfoLog'].forEach(function (m) {
+                    var orig = p[m];
+                    p[m] = function (x) {
+                        var r = orig.call(this, x);
+                        if (r && r.length) window.__glErrors.push((m.charAt(4) === 'S' ? 'SHA: ' : 'PRG: ') + String(r).substring(0, 250));
+                        return r;
+                    };
+                });
+            }
+            hookCtx(window.WebGLRenderingContext);
+            hookCtx(window.WebGL2RenderingContext);
+        })();
+    }
+    </script>
     <script src="coi-sw.js"></script>
     <!-- saves.js: persistent save layer - mirrors in-game saves + save states
          into a dedicated IndexedDB (kantasu_saves_db) that survives emulator
@@ -1407,20 +1431,18 @@
                 : ((romUrl && typeof romUrl.name === 'string') ? romUrl.name : '');
             var romLower = romPathClean.toLowerCase();
             var isBigRom = false;
-            if (romLower.indexOf('dream 64') !== -1 ||
-                romLower.indexOf('b3313') !== -1 ||
-                romLower.indexOf('nostalgia trip') !== -1 ||
-                // v13: the two new 64 MiB hacks sit exactly ON the stock
-                // core's 64 MiB cart cap - route them to the bigrom build
-                // (same core, 256 MiB cap) instead of gambling on a
-                // boundary comparison inside M64CMD_ROM_OPEN.
-                romLower.indexOf('ztar attack') !== -1 ||
-                romLower.indexOf('star revenge') !== -1) {
+            // v14: EVERY repo rom hack routes to the bigrom core (same
+            // engine, cart cap raised 64 -> 256 MiB). Hack ROMs are
+            // routinely extended to 32/64 MiB or beyond and a name list
+            // kept needing maintenance; the core is byte-compatible
+            // otherwise. Retail N64 games (og-roms) keep the stock core.
+            if (romLower.indexOf('/rom-hacks/') !== -1) {
                 isBigRom = true;
             }
             try {
                 if (!isBigRom && typeof Blob !== 'undefined' &&
-                    romUrl instanceof Blob && romUrl.size > 67108864) {
+                    romUrl instanceof Blob && romUrl.size > 56000000) {
+                    // user uploads too: anything near/over the 64 MiB cap
                     isBigRom = true;
                 }
             } catch (e) {}
@@ -1451,7 +1473,7 @@
             // tree but wedged in headless testing - re-verify on real GPU
             // hardware before shipping it. EJS loads whichever key it asks
             // for; both resolve to the same safe bytes.
-            var FLY_VER = 'flyv2st';
+            var FLY_VER = 'flyv3';
             var flyStUrl = EJS_pathtodata + 'cores/flycast-wasm.data?v=' + FLY_VER;
             var flyMtUrl = flyStUrl; // pinned to the verified ST build (see above)
             window.EJS_paths = {
