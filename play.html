@@ -109,6 +109,7 @@
         <div class="nav-right">
             <span class="status-badge" id="fps-badge" title="Emulated frames per second (N64 full speed is 20-30 depending on the game)">-- fps</span>
             <span class="status-badge" id="thread-badge" title="MT = multi-threaded emulation (SharedArrayBuffer active). ST = single-threaded fallback - try Chrome/Edge or a hard refresh.">…</span>
+            <button class="perf-badge" id="engine-toggle" title="Switch the emulator engine. GlideN64 (Mupen64Plus-Next) is the default - best graphics. ParaLLEl N64 is the compatibility engine: 8MB Expansion Pak enabled + Glide64, which some rom hacks REQUIRE (broken graphics/freezes otherwise). Also try it if a game runs slowly. Reloads the game.">Engine: …</button>
             <span id="save-badge" class="pending" title="Persistent save status - your in-game saves AND your exact position (auto-resume state) are backed up to a dedicated database every 20-30 seconds and on page close. Reload and you resume exactly where you left off. Click to back up now">save: …</span>
             <button class="perf-badge" id="quality-toggle" title="Switch graphics quality (applies on reload)">Smooth (1x)</button>
         </div>
@@ -567,17 +568,24 @@
                 } catch (e) { /* never block gameplay on this */ }
             }
 
-            // Determine game type for custom controls
+            // Game title (lowercased) for the control-scheme selection below.
             var gameLower = gameName.toLowerCase();
-            var isSM64 = gameLower.includes('mario 64') || gameLower.includes('sm64') || gameLower.includes('super mario');
-            var isBanjo = gameLower.includes('banjo');
-            var isZelda = gameLower.includes('zelda') || gameLower.includes('ocarina') || gameLower.includes('majora');
 
             // ===== DEFAULT CONTROLLER MAPPINGS =====
-            // See format notes below (EmulatorJS 4.x). Games matching no keyword
-            // (e.g. B3313, Dream 64, The Backrooms 64) fall back to EmulatorJS
-            // built-in defaults, which load and play fine.
-
+            // v12.1: the SM64 scheme (WASD movement + Z/X/C buttons + IJKL
+            // camera + Q/E + Enter) is now the DEFAULT for every SM64-based
+            // rom hack in the library - not just hacks whose title happens
+            // to spell "SM64"/"Mario 64"/"Super Mario" (B3313, Dream 64,
+            // Only Up, Eureka, Beauty, Katze, Regular Pasta etc. used to
+            // fall through to the arrow-key EmulatorJS defaults). Only the
+            // genuinely non-SM64 games keep their own schemes:
+            //   Banjo(-Kazooie retail + Nostalgia 64 hack) -> Banjo scheme
+            //   Zelda OoT / Majora's Mask                  -> Zelda scheme
+            //   Pokemon Stadium 2                           -> EJS defaults
+            // A title that explicitly says SM64/Mario 64/Super Mario ALWAYS
+            // wins (e.g. "SM64 Ocarina of Time" is an SM64 hack despite the
+            // Zelda word in its name).
+            //
             // EmulatorJS 4.x controls format (REQUIRED, or every launch crashes in setupKeys):
             //   EJS_defaultControls = { 0: { <buttonId>: { value: '<keyName>', value2: '<gamepadLabel>' } }, 1: {}, 2: {}, 3: {} }
             //   - All four players (0-3) must exist (empty objects for 1-3), or setupKeys() throws
@@ -587,6 +595,11 @@
             // N64 button IDs: 0=A, 1=B, 3=Start, 4-7=D-Pad, 10=L, 11=R, 12=Z-Trigger,
             //                 16=Stick Right, 17=Stick Left, 18=Stick Down, 19=Stick Up,
             //                 20=C-Right, 21=C-Left, 22=C-Down, 23=C-Up
+            var isBanjo = gameLower.includes('banjo');
+            var isZelda = gameLower.includes('zelda') || gameLower.includes('ocarina') || gameLower.includes('majora');
+            var isPoke = gameLower.includes('pokemon');
+            var isSM64Title = gameLower.includes('mario 64') || gameLower.includes('sm64') || gameLower.includes('super mario');
+            var isSM64 = isSM64Title || (!isBanjo && !isZelda && !isPoke);
             if (isSM64) {
                 // SM64 Controls:
                 // A Button (Jump): C
@@ -1144,22 +1157,61 @@
             // ===== EMULATOR CONFIG =====
             EJS_player = '#game';
 
-            // ===== EMULATOR CORE (v6: single core, lite removed) =====
-            // The site ships exactly one N64 core: mupen64plus_next +
-            // GlideN64. It renders correctly at any canvas size on every
-            // device (verified against the authentic title-screen geometry).
-            // The parallel_n64/Glide64 "lite" core was removed in v6: its
-            // presentation mis-mapped the video by canvas geometry on this
-            // engine build (zoomed crops, offsets, quarter-screen frames
-            // varying per boot), and no page-side configuration fixed it.
-            // Old 'kantasu_perf_profile' / 'kantasu_profile_v5' localStorage
-            // pins are inert and ignored; the ?perf= URL param does nothing.
-            EJS_core = 'mupen64plus_next';
+            // ===== EMULATOR ENGINE SELECTION (v12: the RIGHT core per game) =====
+            // The site ships TWO N64 cores now. Different rom hacks are broken
+            // on different cores - the classic example: SM64 Last Impact
+            // renders black / breaks on GLideN64 (documented libretro/RHDC/
+            // SM64-community issue) but runs on ParaLLEl N64 with default
+            // settings; and ParaLLEl ships with the Expansion Pak (8MB RDRAM)
+            // enabled, which several hacks need. So each game gets the
+            // engine it actually needs - and the player can switch at any
+            // time from the "Engine" button (persisted per game, beats the
+            // routing).
+            var CORE_INFO = {
+                m64p: { id: 'mupen64plus_next', tag: '43:m64n', short: 'GlideN64', name: 'Mupen64Plus-Next (GlideN64)' },
+                p64:  { id: 'parallel_n64',     tag: '43:p64',  short: 'ParaLLEl', name: 'ParaLLEl N64 (Glide64)' }
+            };
+            // Games BROKEN on their default engine -> routed to the other
+            // one at launch. Keyed by clean rom basename, lowercase,
+            // extension stripped.
+            var GAME_CORE_FIX = {
+                // SM64 Last Impact: broken on GLideN64 (black screen class);
+                // the hack community's standard advice is ParaLLEl N64, which
+                // runs it with default settings (libretro forum, verified).
+                'sm64 last impact': 'p64'
+            };
+            var romPathClean0 = (typeof romUrl === 'string')
+                ? romUrl.split('?')[0]
+                : ((romUrl && typeof romUrl.name === 'string') ? romUrl.name : '');
+            // Key = clean DECODED basename (index.html sends the rom param
+            // percent-encoded, so "SM64 Last Impact.zip" arrives as
+            // "SM64%20Last%20Impact.zip"; a raw %20 in the key would never
+            // match the fix table).
+            var romBasename0 = romPathClean0.split('/').pop() || '';
+            try { romBasename0 = decodeURIComponent(romBasename0); } catch (e) {}
+            var ROM_KEY_LC = romBasename0.toLowerCase().replace(/\.(zip|z64|n64|v64|7z)$/, '');
+            var EMU = 'm64p';
+            (function () {
+                var p = (params.get('core') || '').toLowerCase();
+                if (p === 'p64' || p === 'parallel_n64' || p === 'parallel') { EMU = 'p64'; return; }
+                if (p === 'm64p' || p === 'mupen64plus_next' || p === 'mupen') { EMU = 'm64p'; return; }
+                var saved = null;
+                try { saved = localStorage.getItem('kantasu_engine_' + ROM_KEY_LC); } catch (e) {}
+                if (saved === 'p64' || saved === 'm64p') { EMU = saved; return; }
+                if (GAME_CORE_FIX[ROM_KEY_LC]) {
+                    EMU = GAME_CORE_FIX[ROM_KEY_LC];
+                    window.__kantasu_engine_auto = true; // show a one-time notice
+                }
+            })();
+            // Diagnostics: expose the engine decision for debugging + tests.
+            window.__KANTASU_EMU = EMU;
+            window.__KANTASU_ROM_KEY = ROM_KEY_LC;
+            EJS_core = CORE_INFO[EMU].id;
             // Save states are core-specific: a state captured on another
-            // core (the removed lite core, or the 4.2.3 era) corrupts or
+            // core (the other engine, or the 4.2.3 era) corrupts or
             // hard-freezes this one. Every auto-resume state is tagged with
             // the core it was made on; mismatched states are dropped.
-            var STATE_CORE_TAG = '43:m64n';
+            var STATE_CORE_TAG = CORE_INFO[EMU].tag;
             EJS_gameUrl = romUrl;
             EJS_gameName = gameName;
             // Absolute CDN path: the 4.3 loader resolves relative paths against
@@ -1224,9 +1276,22 @@
             var coreStUrl = isBigRom
                 ? EJS_pathtodata + 'cores/mupen64plus_next-bigrom-wasm.data?v=' + BIGROM_CORE_VER
                 : EJS_pathtodata + 'cores/mupen64plus_next-wasm.data?v=' + ASSET_VER;
+            // ParaLLEl N64 core files (same 4.3.0-pre engine build, fetched
+            // same-origin like everything else). All four build variants are
+            // pinned: the engine picks ST/MT by isolation and webgl2/legacy
+            // by GPU support (EJS_paths overrides by FILENAME only).
+            var P64_VER = 'p64v1';
+            var p64StUrl = EJS_pathtodata + 'cores/parallel_n64-wasm.data?v=' + P64_VER;
+            var p64MtUrl = EJS_pathtodata + 'cores/parallel_n64-thread-wasm.data?v=' + P64_VER;
+            var p64LegSt = EJS_pathtodata + 'cores/parallel_n64-legacy-wasm.data?v=' + P64_VER;
+            var p64LegMt = EJS_pathtodata + 'cores/parallel_n64-thread-legacy-wasm.data?v=' + P64_VER;
             window.EJS_paths = {
                 'mupen64plus_next-thread-wasm.data': coreMtUrl,
                 'mupen64plus_next-wasm.data': coreStUrl,
+                'parallel_n64-wasm.data': p64StUrl,
+                'parallel_n64-thread-wasm.data': p64MtUrl,
+                'parallel_n64-legacy-wasm.data': p64LegSt,
+                'parallel_n64-thread-legacy-wasm.data': p64LegMt,
                 'extract7z.js': EJS_pathtodata + 'compression/extract7z.js?v=' + ASSET_VER,
                 'extractzip.js': EJS_pathtodata + 'compression/extractzip.js?v=' + ASSET_VER
             };
@@ -1331,9 +1396,11 @@
             }
             (function () {
                 try {
-                    // The exact URL EJS_paths hands the engine for the core
-                    // (version-busted absolute), so the cache key matches.
-                    var coreUrl = window.EJS_threads ? coreMtUrl : coreStUrl;
+                    // The exact URL EJS_paths hands the engine for the ACTIVE
+                    // core (version-busted absolute), so the cache key matches.
+                    var coreUrl = (EMU === 'p64')
+                        ? (window.EJS_threads ? p64MtUrl : p64StUrl)
+                        : (window.EJS_threads ? coreMtUrl : coreStUrl);
                     ejsCacheHas(coreUrl).then(function (hit) {
                         if (!hit) fetch(coreUrl, { priority: 'high' }).catch(function () {});
                     });
@@ -1357,8 +1424,28 @@
             var threadBadge = document.getElementById('thread-badge');
             var fpsBadge = document.getElementById('fps-badge');
             if (threadBadge) {
-                threadBadge.textContent = window.EJS_threads ? 'MT' : (SAFE ? 'ST (safe)' : 'ST');
+                threadBadge.textContent = (CORE_INFO[EMU].short) + ' · ' + (window.EJS_threads ? 'MT' : (SAFE ? 'ST (safe)' : 'ST'));
                 threadBadge.className = 'status-badge ' + (window.EJS_threads ? 'ok' : 'warn');
+            }
+            // Engine switch button: cycles GlideN64 <-> ParaLLEl for THIS
+            // game (persisted per game; the ?core= URL param is kept in
+            // sync so a reload after the toggle keeps the same engine).
+            var engineBtn = document.getElementById('engine-toggle');
+            if (engineBtn) {
+                engineBtn.textContent = 'Engine: ' + CORE_INFO[EMU].short;
+                engineBtn.addEventListener('click', function () {
+                    var next = (EMU === 'm64p') ? 'p64' : 'm64p';
+                    try { localStorage.setItem('kantasu_engine_' + ROM_KEY_LC, next); } catch (e) {}
+                    var u = new URL(window.location.href);
+                    u.searchParams.set('core', next);
+                    window.location.href = u.href;
+                });
+                if (window.__kantasu_engine_auto) {
+                    try {
+                        console.info('[kantasu] engine: ' + CORE_INFO[EMU].name + ' (auto-selected for this game - the other engine is broken on it)');
+                        saveToastAction('This game runs on the ' + CORE_INFO[EMU].short + ' engine (switched automatically - the other one is broken on this game)', null, null, false);
+                    } catch (e) {}
+                }
             }
             // ===== BOOT WATCHDOG + ERROR CAPTURE =====
             // Games should start in well under 45 seconds even on a cold
@@ -1674,7 +1761,7 @@
                             var reallyThreaded = heap.buffer.constructor &&
                                                  heap.buffer.constructor.name === 'SharedArrayBuffer';
                             if (threadBadge) {
-                                threadBadge.textContent = reallyThreaded ? 'MT' : 'ST';
+                                threadBadge.textContent = CORE_INFO[EMU].short + ' · ' + (reallyThreaded ? 'MT' : 'ST');
                                 threadBadge.className = 'status-badge ' + (reallyThreaded ? 'ok' : 'warn');
                             }
                         }
@@ -2111,6 +2198,25 @@
                      : 'smooth';
             var SMOOTH = (MODE === 'smooth');
             try { localStorage.setItem('kantasu_quality_mode', MODE); } catch (e) {}
+            // ===== v12 GAME-LAG FIX: the high-DPI tax =====
+            // The video pipeline sizes the game canvas backing store to
+            // CSS-size x devicePixelRatio. On a 2x laptop screen or 4K
+            // desktop that means the browser re-uploads a 2-4x oversized
+            // canvas texture EVERY emulated frame - several GB/s of GPU
+            // bandwidth for a 320x240 game, and a big reason emulation
+            // feels "super laggy" on good screens with weak GPUs. Smooth
+            // mode caps the effective DPR at 1: the core renders its native
+            // 240p, GL upscales once, and the compositor stretches the (now
+            // 2-4x smaller) texture. Sharp mode keeps the native DPR.
+            // This must run before the loader script boots the engine.
+            if (SMOOTH) {
+                try {
+                    Object.defineProperty(window, 'devicePixelRatio', {
+                        get: function () { return 1; },
+                        configurable: true
+                    });
+                } catch (e) { /* very old engines only */ }
+            }
             var qToggle = document.getElementById('quality-toggle');
             if (qToggle) {
                 qToggle.textContent = SMOOTH ? 'Smooth (1x)' : 'Sharp (2x)';
@@ -2135,14 +2241,15 @@
             EJS_cheats = [];
 
             // ===== PERFORMANCE + QUALITY OPTIONS =====
-            // Every key below was verified against the exact core binary
-            // this site ships (mupen64plus_next / GlideN64). Speed
-            // principles: cached_interpreter CPU (fastest in WASM - dynarec
-            // is impossible in the browser), HLE RSP, native 320x240 in
-            // Smooth mode (4x fewer pixels for weak GPUs), original frame
+            // Every key below was verified against the exact core BINARIES
+            // this site ships (option names extracted from the wasm of both
+            // cores). Only the ACTIVE engine's keys are written to the core
+            // settings file. Speed principles: cached_interpreter CPU (fastest
+            // in WASM - dynarec is impossible in the browser), native 320x240
+            // in Smooth mode (4x fewer pixels for weak GPUs), original frame
             // pacing. Resolution / HW-lighting follow the Smooth/Sharp
             // quality mode selected above.
-            EJS_defaultOptions = {
+            var M64P_OPTS = {
                 // CPU - fastest available core
                 'mupen64plus-cpucore': 'cached_interpreter',
                 // RSP - HLE (only + fastest option in WASM builds)
@@ -2168,18 +2275,37 @@
                 // Texture handling
                 'mupen64plus-EnableTextureCache': 'True',
                 'mupen64plus-MaxTxCacheSize': '8000',
-                'mupen64plus-EnableLegacyBlending': 'True',
-                // Force the MODERN (WebGL2) core build. EmulatorJS 4.3 has
-                // a bug where the core-report JSON (which carries
-                // defaultWebGL2:true for mupen64plus_next) is never parsed
-                // successfully, so webgl2Enabled stays null and every
-                // visitor silently gets the slower "-legacy" (WebGL1) core
-                // build - even on WebGL2-capable browsers. Pinning the
-                // setting here restores the fast path. The player can still
-                // override it from the emulator's own settings menu (their
-                // saved choice beats this default).
-                'webgl2Enabled': 'enabled'
+                'mupen64plus-EnableLegacyBlending': 'True'
             };
+            // ParaLLEl N64: ships with the Expansion Pak (8MB RDRAM) ON -
+            // 'parallel-n64-disable_expmem' = 'enabled' means the Expansion
+            // Pak is ENABLED (the key name is historical; the option label is
+            // "Enable Expansion Pak RAM"). Several hacks need the 8MB.
+            // Glide64 gfx + auto RSP = the exact setup the SM64 hack
+            // community recommends for hack compatibility.
+            var P64_OPTS = {
+                'parallel-n64-gfxplugin': 'glide64',
+                'parallel-n64-rspplugin': 'auto',
+                'parallel-n64-cpucore': 'cached_interpreter',
+                // Expansion Pak = 8MB RDRAM (see above)
+                'parallel-n64-disable_expmem': 'enabled',
+                'parallel-n64-screensize': SMOOTH ? '320x240' : '640x480',
+                'parallel-n64-framerate': 'original',
+                'parallel-n64-bufferswap': 'enabled',
+                'parallel-n64-vcache-vbo': 'enabled',
+                'parallel-n64-filtering': 'automatic'
+            };
+            EJS_defaultOptions = (EMU === 'p64') ? P64_OPTS : M64P_OPTS;
+            // Force the MODERN (WebGL2) core build for whichever engine is
+            // active. EmulatorJS 4.3 has a bug where the core-report JSON
+            // (which carries defaultWebGL2 flags) is never parsed
+            // successfully, so webgl2Enabled stays null and every
+            // visitor silently gets the slower "-legacy" (WebGL1) core
+            // build - even on WebGL2-capable browsers. Pinning the
+            // setting here restores the fast path. The player can still
+            // override it from the emulator's own settings menu (their
+            // saved choice beats this default).
+            EJS_defaultOptions['webgl2Enabled'] = 'enabled';
 
             // ===== ICON-BURST CAPTURE (?burst=1) =====
             // Thumbnail tooling: dense in-page frame grab right after game
