@@ -20,11 +20,16 @@
             display: flex; flex-direction: column; position: relative;
         }
         .bg-animation { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-        .bg-blob { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.12; animation: float 20s infinite ease-in-out; }
-        .bg-blob:nth-child(1) { width: 600px; height: 600px; background: #8a2be2; top: -200px; left: -100px; }
-        .bg-blob:nth-child(2) { width: 500px; height: 500px; background: #9370db; bottom: -150px; right: -100px; animation-delay: -5s; animation-duration: 25s; }
-        .bg-blob:nth-child(3) { width: 400px; height: 400px; background: #6a0dad; top: 40%; left: 50%; animation-delay: -10s; animation-duration: 30s; }
-        .bg-blob:nth-child(4) { width: 350px; height: 350px; background: #ba55d3; top: 20%; right: 20%; animation-delay: -15s; animation-duration: 22s; }
+        /* v12 site-lag fix: the blobs used filter:blur(80px) on four 350-600px
+           elements animated forever - a continuous GPU blur pass that made
+           the whole grid feel janky on weak/integrated GPUs. Radial
+           gradients give the same soft-glow look with zero filter cost;
+           the float animation stays (transform-only = compositor-only). */
+        .bg-blob { position: absolute; border-radius: 50%; opacity: 0.16; animation: float 20s infinite ease-in-out; will-change: transform; }
+        .bg-blob:nth-child(1) { width: 600px; height: 600px; background: radial-gradient(circle, #8a2be2 0%, transparent 70%); top: -200px; left: -100px; }
+        .bg-blob:nth-child(2) { width: 500px; height: 500px; background: radial-gradient(circle, #9370db 0%, transparent 70%); bottom: -150px; right: -100px; animation-delay: -5s; animation-duration: 25s; }
+        .bg-blob:nth-child(3) { width: 400px; height: 400px; background: radial-gradient(circle, #6a0dad 0%, transparent 70%); top: 40%; left: 50%; animation-delay: -10s; animation-duration: 30s; }
+        .bg-blob:nth-child(4) { width: 350px; height: 350px; background: radial-gradient(circle, #ba55d3 0%, transparent 70%); top: 20%; right: 20%; animation-delay: -15s; animation-duration: 22s; }
         @keyframes float { 0%,100%{transform:translate(0,0) scale(1);} 25%{transform:translate(50px,-80px) scale(1.1);} 50%{transform:translate(-40px,60px) scale(.95);} 75%{transform:translate(80px,30px) scale(1.05);} }
         .header { background: rgba(26,26,26,.85); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 0 32px; height: 56px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; z-index: 100; position: relative; }
         .header-left { display: flex; align-items: center; gap: 32px; }
@@ -39,7 +44,7 @@
         .main::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
         .main::-webkit-scrollbar-thumb:hover { background: var(--accent); }
         .games-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 20px; max-width: 1400px; margin: 0 auto; }
-        .game-card { position: relative; aspect-ratio: 1/1; background: var(--bg-card); border-radius: 8px; overflow: hidden; cursor: pointer; transition: transform .15s, box-shadow .15s; outline: none; border: 3px solid transparent; }
+        .game-card { position: relative; aspect-ratio: 1/1; background: var(--bg-card); border-radius: 8px; overflow: hidden; cursor: pointer; transition: transform .15s, box-shadow .15s; outline: none; border: 3px solid transparent; content-visibility: auto; contain-intrinsic-size: auto 220px; }
         .game-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,.5); }
         .game-card.selected { border-color: var(--border-selected); box-shadow: 0 0 0 2px var(--bg-primary), 0 0 20px var(--accent-glow); transform: scale(1.03); }
         .game-cover { position: absolute; inset: 0; }
@@ -376,6 +381,14 @@
             if (!rom || romPrefetched.has(rom)) return;
             romPrefetched.add(rom);
             try { if (navigator.onLine === false) return; } catch (e) {}
+            // v12 site-lag fix: a background multi-MB ROM download is the
+            // LAST thing a metered or very slow connection wants - it
+            // competes with the page itself and with save-sync traffic.
+            try {
+                const c = navigator.connection || {};
+                if (c.saveData) return;
+                if (c.effectiveType === 'slow-2g' || c.effectiveType === '2g') return;
+            } catch (e) {}
             try { if (romFetchCtl) romFetchCtl.abort(); } catch (e) {}
             try { romFetchCtl = (typeof AbortController !== 'undefined') ? new AbortController() : null; } catch (e) { romFetchCtl = null; }
             try {
@@ -398,6 +411,13 @@
             const KANTASU_BOOT_VER = '2026-10-07-lite4';
             const SITE_VER = 'v10';
             const ASSET_VER = encodeURIComponent(KANTASU_BOOT_VER);
+            // v12 site-lag fix: skip the ~2MB background warm-up entirely on
+            // metered / very slow connections - the page must stay responsive
+            // there, and the core will download on demand when a game opens.
+            try {
+                const c = navigator.connection || {};
+                if (c.saveData || c.effectiveType === 'slow-2g' || c.effectiveType === '2g') return;
+            } catch (e) {}
             const files = [
                 'data/loader.js?v=' + SITE_VER,
                 'data/emulator.min.css',
@@ -493,7 +513,7 @@
             // v= cache-busts play.html for every visitor the moment a new
             // build ships (GitHub Pages serves it with a 10-minute max-age;
             // a never-seen query string always misses that cache).
-            const v = 'full5';
+            const v = 'full6';
             if (game.isUser || game.romBlob) {
                 window.location.href = `play.html?v=${v}&usergame=${encodeURIComponent(game.id)}`;
             } else {
@@ -540,8 +560,25 @@
 
         let lastInputTime = 0;
         const INPUT_DELAY = 200;
+        // v12 site-lag fix: this poll used to run on requestAnimationFrame
+        // FOREVER - 60 layout reads + getGamepads() calls per second, even
+        // with no controller attached. It now only runs while a gamepad is
+        // actually connected (the gamepadconnected event starts the loop;
+        // the loop exits when no pad is seen for a while).
+        let gamepadLoopRunning = false;
+        let gamepadEmptyPolls = 0;
         function pollGamepad() {
             const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+            let padCount = 0;
+            for (const p of pads) { if (p) padCount++; }
+            if (padCount === 0) {
+                if (++gamepadEmptyPolls > 150) { // ~2.5s with no pad: stop the loop
+                    gamepadLoopRunning = false;
+                    return;
+                }
+            } else {
+                gamepadEmptyPolls = 0;
+            }
             for (let pad of pads) {
                 if (!pad) continue;
                 const now = Date.now();
@@ -561,7 +598,28 @@
             }
             requestAnimationFrame(pollGamepad);
         }
-        requestAnimationFrame(pollGamepad);
+        window.addEventListener('gamepadconnected', function () {
+            if (!gamepadLoopRunning) {
+                gamepadLoopRunning = true;
+                gamepadEmptyPolls = 0;
+                requestAnimationFrame(pollGamepad);
+            }
+        });
+        // Some browsers only surface pads after a keypress/click: probe
+        // once on first real user interaction, then hand off to the event.
+        window.addEventListener('pointerdown', function startPadProbe() {
+            try {
+                const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+                for (const p of pads) {
+                    if (p && !gamepadLoopRunning) {
+                        gamepadLoopRunning = true;
+                        requestAnimationFrame(pollGamepad);
+                        break;
+                    }
+                }
+            } catch (e) {}
+            window.removeEventListener('pointerdown', startPadProbe);
+        }, { once: true });
 
         let iconFile = null, romFile = null;
         function setupFileDrop(dropId, inputId, filenameId, callback) {
