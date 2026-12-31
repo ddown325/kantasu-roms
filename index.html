@@ -362,6 +362,66 @@
             return [];
         }
 
+        // ===== ROM PREFETCH ON INTENT (v11) =====
+        // Starts one game's ROM download the moment the visitor shows intent
+        // (hover / keyboard focus - gamepad + arrow navigation included).
+        // play.html boots from the warm HTTP cache instead of re-downloading
+        // the 6-64MB ROM after the click. Uploaded games are local blobs -
+        // nothing to fetch. Re-prefetching an already-warmed URL is a no-op.
+        const romPrefetched = new Set();
+        let romFetchCtl = null;
+        function prefetchRom(game) {
+            if (!game || game.isUser || game.romBlob) return;
+            const rom = game.rom;
+            if (!rom || romPrefetched.has(rom)) return;
+            romPrefetched.add(rom);
+            try { if (navigator.onLine === false) return; } catch (e) {}
+            try { if (romFetchCtl) romFetchCtl.abort(); } catch (e) {}
+            try { romFetchCtl = (typeof AbortController !== 'undefined') ? new AbortController() : null; } catch (e) { romFetchCtl = null; }
+            try {
+                const opts = { priority: 'low' };
+                if (romFetchCtl) opts.signal = romFetchCtl.signal;
+                fetch(rom, opts).catch(function () {});
+            } catch (e) {}
+        }
+
+        // ===== EMULATOR IDLE WARM-UP (v11) =====
+        // After the grid is up, quietly fetch the exact engine + core files
+        // play.html will request (same URL construction as play.html's
+        // EJS_paths). They land in the coi-sw.js static cache (cache-first
+        // for /data/), so the FIRST game click skips the engine JS chain
+        // AND the 1.5-2MB core download: boot becomes ROM-only. Warms just
+        // the one core the next session will use (threaded when
+        // crossOriginIsolated, matching play.html's EJS_threads decision),
+        // never both.
+        function warmEmulatorAssets() {
+            const KANTASU_BOOT_VER = '2026-10-07-lite4';
+            const SITE_VER = 'v10';
+            const ASSET_VER = encodeURIComponent(KANTASU_BOOT_VER);
+            const files = [
+                'data/loader.js?v=' + SITE_VER,
+                'data/emulator.min.css',
+                'data/emulator.min.js',
+                'data/compression/extractzip.js?v=' + ASSET_VER,
+                'data/compression/extract7z.js?v=' + ASSET_VER
+            ];
+            let SAFE = false;
+            try { SAFE = localStorage.getItem('kantasu_safe_mode') === '1'; } catch (e) {}
+            const core = (window.crossOriginIsolated && !SAFE)
+                ? 'data/cores/mupen64plus_next-thread-wasm.data?v=' + ASSET_VER
+                : 'data/cores/mupen64plus_next-wasm.data?v=' + ASSET_VER;
+            files.push(core);
+            const start = () => {
+                files.forEach(function (f) {
+                    try { fetch(f, { priority: 'low' }).catch(function () {}); } catch (e) {}
+                });
+            };
+            if ('requestIdleCallback' in window) {
+                try { requestIdleCallback(start, { timeout: 4000 }); return; } catch (e) {}
+            }
+            setTimeout(start, 3000);
+        }
+
         function createGameCard(game, index) {
             const card = document.createElement('div');
             card.className = 'game-card'; card.tabIndex = 0; card.dataset.index = index;
@@ -373,7 +433,7 @@
             let resumeBadge = '';
             const gk = (game.isUser || game.romBlob) ? ('user:' + game.id) : ('rom:' + (game.rom || '').split('/').pop().replace(/\.(zip|z64|n64|v64)$/i, ''));
             if (AUTO_STATE_INDEX[gk]) resumeBadge = '<div class="resume-badge" title="You have a resume point from ' + new Date(AUTO_STATE_INDEX[gk]).toLocaleString() + ' - the game loads right back where you left off">Resume</div>';
-            const cover = game.cover || 'data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22180%22 height=%22180%22><rect fill=%22%231e1e1e%22 width=%22180%22 height=%22180%22/><text x=%2290%22 y=%2290%22 fill=%22%239370db%22 font-size=%2240%22 text-anchor=%22middle%22 dominant-baseline=%22middle%22>Game</text></svg>';
+            const cover = game.cover || 'data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22180%22 height=%22180%22><rect fill=%22%231e1e1e%22 width=%22180%22 height=%22180%22/><text x=%2290%22 y=%2290%22 fill=%22#9370db%22 font-size=%2240%22 text-anchor=%22middle%22 dominant-baseline=%22middle%22>Game</text></svg>';
             // Image loading strategy (v10):
             //  - width/height let the browser size the box before the bytes
             //    arrive (no layout shift, correct decode scheduling).
@@ -381,12 +441,23 @@
             //  - The default Games tab (5 covers, tiny WebP files) loads
             //    eagerly - it is what the visitor sees immediately; every
             //    other tab lazy-loads off-screen covers.
+            // v11: tiles are 448px WebP (grid cells are ~213px wide, so
+            // this still covers 2x-retina displays at roughly half the
+            // bytes of the old 640px set).
             const loading = (currentTab === 'og-roms') ? 'eager' : 'lazy';
-            const dims = game.isUser ? '' : ' width="640" height="640"';
+            const dims = game.isUser ? '' : ' width="448" height="448"';
             card.innerHTML = `${deleteBtn}${badge}${hackBadge}${resumeBadge}
                 <div class="game-cover"><img src="${cover}" alt="${game.title}" loading="${loading}" decoding="async"${dims}></div>
                 <div class="play-hint">&#9654;</div>
                 <div class="game-overlay"><div class="game-title">${game.title}</div><div class="game-system">${game.system || 'Nintendo 64'}</div></div>`;
+            // ===== ROM PREFETCH ON INTENT (v11) =====
+            // Hovering / tabbing onto a card starts that game's ROM download
+            // immediately (low priority). By the time the visitor clicks, the
+            // ROM is in the HTTP cache and play.html's boot skips its slowest
+            // step - the 6-64MB ROM download. One at a time: the previous
+            // prefetch is aborted so sweeping the grid never stacks downloads.
+            card.addEventListener('pointerenter', () => { prefetchRom(game); });
+            card.addEventListener('focus', () => { prefetchRom(game); });
             card.addEventListener('click', () => {
                 playGame(game);
             });
@@ -422,7 +493,7 @@
             // v= cache-busts play.html for every visitor the moment a new
             // build ships (GitHub Pages serves it with a 10-minute max-age;
             // a never-seen query string always misses that cache).
-            const v = 'full4';
+            const v = 'full5';
             if (game.isUser || game.romBlob) {
                 window.location.href = `play.html?v=${v}&usergame=${encodeURIComponent(game.id)}`;
             } else {
@@ -808,6 +879,8 @@
             await loadAutoStateIndex();
             renderGames('og-roms'); renderGames('rom-hacks'); renderGames('your-games');
             renderSavesList();
+            // v11: warm engine + core in the background once the grid is live
+            warmEmulatorAssets();
         }
         init();
     </script>
