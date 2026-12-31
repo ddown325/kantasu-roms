@@ -4,6 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kantasu-Roms - Player</title>
+    <!-- ===== BOOT PRELOADS (parallel engine fetch) =====
+         Without these the boot chain is strictly serial: loader.js ->
+         dynamic import(emulator.min.js) -> loadStyle(emulator.min.css),
+         adding a full extra round trip + serial download of the 476KB
+         engine module before the emulator even initializes. modulepreload
+         starts the engine module immediately, in parallel with loader.js
+         and the CSS; the loader's later import() resolves from the warm
+         module map. Same URLs the loader builds (data/ folder, no query),
+         verified against loader.js resolvePath(). -->
+    <link rel="modulepreload" href="data/emulator.min.js">
+    <link rel="preload" as="style" href="data/emulator.min.css">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         :root {
@@ -1245,6 +1256,92 @@
             } catch (e) {}
             window.EJS_threads = !SAFE && (window.crossOriginIsolated === true);
 
+            // ===== BOOT ASSET PREFETCH (v10) =====
+            // The engine's boot chain is strictly serial: loader.js ->
+            // emulator.min.js -> core .data download -> core decompress ->
+            // ROM download -> zip extract. The two largest files (the core
+            // ~1.5MB and the ROM, up to 64MB) never overlap natively, which
+            // wastes seconds of wall-clock on the first play of every game.
+            // This prefetcher starts BOTH downloads the moment their URLs
+            // are known - in parallel with the engine JS chain and with each
+            // other. The engine's own fetch later hits the warm HTTP cache
+            // (browsers dedupe in-flight same-URL GETs and serve the second
+            // request from cache), so the boot path simply skips the serial
+            // wait. Returning visitors are protected: the engine's blob
+            // cache (IndexedDB "EmulatorJS-Cache", store "cache", "url"
+            // index - exact layout verified in emulator.min.js
+            // downloadFile -> storageCache.get(url, false, "url")) is peeked
+            // first; if the asset is already cached there the engine will
+            // serve it from IndexedDB with zero network traffic, so no
+            // prefetch happens and no bytes are wasted.
+            function ejsCacheHas(url) {
+                return new Promise(function (resolve) {
+                    var settled = false;
+                    function fin(v) { if (!settled) { settled = true; resolve(v); } }
+                    var timer = setTimeout(function () { fin(false); }, 400);
+                    try {
+                        var rq = indexedDB.open('EmulatorJS-Cache', 1);
+                        rq.onupgradeneeded = function (e) {
+                            // If this peek CREATES the database (fresh
+                            // browser), recreate the EXACT schema the
+                            // engine builds itself: stores "cache" (with
+                            // "type"/"url" indexes) AND "blobs" - verified
+                            // against emulator.min.js createCacheDatabase,
+                            // which creates both in one version-1 upgrade.
+                            // Recreating this exactly is critical: the engine
+                            // opens the same version afterwards and runs no
+                            // upgrade of its own, so a missing "blobs" store
+                            // would wedge every blob transaction and hang
+                            // boot at "Download Game Core".
+                            try {
+                                var db = e.target.result;
+                                if (!db.objectStoreNames.contains('cache')) {
+                                    var st = db.createObjectStore('cache');
+                                    if (!st.indexNames.contains('type')) st.createIndex('type', 'type', { unique: false });
+                                    if (!st.indexNames.contains('url')) st.createIndex('url', 'url', { unique: false });
+                                }
+                                if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs');
+                            } catch (err) {}
+                        };
+                        rq.onsuccess = function (e) {
+                            var db = e.target.result;
+                            function closeDb() { try { db.close(); } catch (e2) {} }
+                            try {
+                                if (!db.objectStoreNames.contains('cache')) { closeDb(); clearTimeout(timer); fin(false); return; }
+                                var st = db.transaction('cache', 'readonly').objectStore('cache');
+                                var g = (st.indexNames.contains('url') ? st.index('url') : st).get(url);
+                                g.onsuccess = function (ev) {
+                                    closeDb(); clearTimeout(timer);
+                                    var row = ev.target.result;
+                                    fin(!!row && (!row.cacheExpiry || row.cacheExpiry > Date.now()));
+                                };
+                                g.onerror = function () { closeDb(); clearTimeout(timer); fin(false); };
+                            } catch (err) { closeDb(); clearTimeout(timer); fin(false); }
+                        };
+                        rq.onerror = function () { clearTimeout(timer); fin(false); };
+                        rq.onblocked = function () { clearTimeout(timer); fin(false); };
+                    } catch (e) { clearTimeout(timer); fin(false); }
+                });
+            }
+            (function () {
+                try {
+                    // The exact URL EJS_paths hands the engine for the core
+                    // (version-busted absolute), so the cache key matches.
+                    var coreUrl = window.EJS_threads ? coreMtUrl : coreStUrl;
+                    ejsCacheHas(coreUrl).then(function (hit) {
+                        if (!hit) fetch(coreUrl).catch(function () {});
+                    });
+                    // Repo ROMs with a clean URL string; uploaded Files and
+                    // query-carrying URLs (already fetched page-side into a
+                    // File) are local blobs - nothing to prefetch.
+                    if (typeof romUrl === 'string' && !/^(blob:|data:)/.test(romUrl)) {
+                        ejsCacheHas(romUrl).then(function (hit) {
+                            if (!hit) fetch(romUrl).catch(function () {});
+                        });
+                    }
+                } catch (e) {}
+            })();
+
             // ===== STATUS BADGES (fps + threading diagnostics) =====
             // The fps badge polls the emulator's real frame counter once per
             // second (cheap cwrap call) so players can SEE the effect of the
@@ -2122,9 +2219,19 @@
 
             EJS_debug = false;
 
+            // ===== SITE ASSET VERSION (v10) =====
+            // Version string for cache-bustable site assets (loader.js).
+            // Was Date.now(): that busted the loader cache on EVERY game
+            // start - a fresh 12KB download + one extra round trip each
+            // play, forever, for every visitor. A stable version keeps
+            // loader.js browser-cached (GitHub Pages sends max-age=600,
+            // and the service worker caches /data/ longer) while a new
+            // version string still forces a clean miss when we ship one.
+            var SITE_VER = 'v10';
+
             // Load the selected emulator build (cache-busted)
             var script = document.createElement('script');
-            script.src = EJS_DATA_DIR + 'loader.js?v=' + Date.now();
+            script.src = EJS_DATA_DIR + 'loader.js?v=' + SITE_VER;
             document.body.appendChild(script);
         }
 
