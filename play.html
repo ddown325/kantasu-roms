@@ -110,7 +110,7 @@
         <div class="nav-right">
             <span class="status-badge" id="fps-badge" title="Emulated frames per second (full speed is 20-30 on N64 depending on the game)">-- fps</span>
             <span class="status-badge" id="thread-badge" title="MT = multi-threaded emulation (SharedArrayBuffer active). ST = single-threaded fallback - try Chrome/Edge or a hard refresh.">…</span>
-            <button class="perf-badge" id="engine-toggle" title="Switch the emulator engine. GlideN64 (Mupen64Plus-Next) is the default - best graphics. ParaLLEl N64 is the compatibility engine: 8MB Expansion Pak enabled + Glide64, which some rom hacks REQUIRE (broken graphics/freezes otherwise). Also try it if a game runs slowly. Reloads the game.">Engine: …</button>
+            <button class="perf-badge" id="engine-toggle" title="Switch the emulator engine. GlideN64 (Mupen64Plus-Next) is the default - best graphics. ParaLLEl N64 is the compatibility engine: 8MB Expansion Pak enabled + Glide64, which some rom hacks REQUIRE (broken graphics/freezes otherwise). OGRE-engine hacks (Mario Adventure 2 / 35) are preset to ParaLLEl's accurate Angrylion renderer. Also try it if a game runs slowly. Reloads the game.">Engine: …</button>
             <span id="save-badge" class="pending" title="Persistent save status - your in-game saves AND your exact position (auto-resume state) are backed up to a dedicated database every 20-30 seconds and on page close. Reload and you resume exactly where you left off. Click to back up now">save: …</span>
             <button class="perf-badge" id="quality-toggle" title="Switch graphics quality (applies on reload)">Smooth (1x)</button>
         </div>
@@ -706,6 +706,43 @@
                         var patchBytes = new Uint8Array(await pResp.arrayBuffer());
                         if (/\.bps\.gz/i.test(romUrl.split('?')[0])) patchBytes = await kbGunzip(patchBytes);
                         if (!window.KantasuBPS) throw new Error('patcher unavailable');
+                        // ===== v18 BASE FITTING =====
+                        // RHDC authors ship patches against DIFFERENT SM64 US
+                        // dumps - the full 8MB cart, or trimmed 4MB/6MB
+                        // prefixes of it. The patch declares its expected
+                        // source size (BPS header varint #1) and CRC32 (the
+                        // last 12 bytes of the patch). If it does not target
+                        // the full base, try the declared prefix before
+                        // giving up.
+                        (function () {
+                            function kbSrcLen(p) {
+                                // flips 'floating' varint (same encoding as
+                                // bps-patch.js): continuation bytes carry
+                                // value + 1
+                                var out = 0, shift = 0, pos = 4;
+                                for (;;) {
+                                    var b = p[pos]; pos++;
+                                    var add = b & 0x7F;
+                                    if (shift) add += 1;
+                                    out += add * Math.pow(2, shift);
+                                    if (b & 0x80) break;
+                                    shift += 7;
+                                }
+                                return out;
+                            }
+                            var wantLen = kbSrcLen(patchBytes);
+                            if (wantLen && wantLen !== baseBytes.length &&
+                                wantLen < baseBytes.length) {
+                                var trimmed = baseBytes.subarray(0, wantLen);
+                                var crcIn = (patchBytes[patchBytes.length - 12] |
+                                    (patchBytes[patchBytes.length - 11] << 8) |
+                                    (patchBytes[patchBytes.length - 10] << 16) |
+                                    (patchBytes[patchBytes.length - 9] << 24)) >>> 0;
+                                if (window.KantasuBPS.crc32(trimmed) === crcIn) {
+                                    baseBytes = trimmed; // author used a trimmed dump
+                                }
+                            }
+                        })();
                         var patched = window.KantasuBPS.apply(baseBytes, patchBytes);
                         window.__KANTASU_PATCHED = true; // -> bigrom core routing below
                         window.__KANTASU_PATCH_BASE = baseId; // -> engine routing below
@@ -1388,20 +1425,87 @@
             // Games BROKEN on their default engine -> routed to the other
             // one at launch. Keyed by clean rom basename, lowercase,
             // extension stripped.
-            var GAME_CORE_FIX = {
-                // SM64 Last Impact: broken on GLideN64 (black screen class);
+            var GAME_CORE_FIX = {                // SM64 Last Impact: broken on GLideN64 (black screen class);
                 // the hack community's standard advice is ParaLLEl N64, which
                 // runs it with default settings (libretro forum, verified).
                 'sm64 last impact': 'p64',
                 // Mario Adventure 2 (1000-star Sonic Adventure 2 crossover):
-                // a huge extended-rom decomp hack - GlideN64 misbehaves on it
-                // (graphical corruption + heavy dips). ParaLLEl/Glide64 is the
-                // hack community's recommendation (RHDC default: ParallelN64).
+                // OGRE-renderer hack - VERIFIED black on GlideN64 (m64p,
+                // boot-watch matrix v18, both stock and tuned options) and
+                // needs ParaLLEl + the accurate software renderer (see
+                // GAME_GFX_OPTS below).
                 'mario adventure 2': 'p64',
-                // SM64 Ocarina of Time (171-star OoT demake): same class - the
-                // OoT-import geometry trips GlideN64's microcode paths.
-                // ParaLLEl runs it clean.
-                'sm64 ocarina of time': 'p64'
+                // Mario Adventure 35: same OGRE engine family as MA2.
+                'mario adventure 35': 'p64'
+                // (v18: 'sm64 ocarina of time' REMOVED from this table -
+                // boot-watch matrix v18 VERIFIED it renders correctly on the
+                // bigrom GlideN64 core (video live in 17s, full brightness);
+                // the old ParaLLEl routing was the thing breaking it. It now
+                // plays on the default engine - faster, and correct.)
+                'an adventure and a half': 'p64',
+                'balloon slider mania': 'p64',
+                'block mesa 64': 'p64',
+                'celestio 64 (demo)': 'p64',
+                'celestio 64 demo': 'p64',
+                'descend': 'p64',
+                'epic95 - b-roll beta remake': 'p64',
+                'epic95 b roll beta remake': 'p64',
+                'escape from the jail definitive edition': 'p64',
+                'evo q': 'p64',
+                'flood escape 64': 'p64',
+                'game over elysium': 'p64',
+                'garfield desolation': 'p64',
+                'gravity swap 64': 'p64',
+                'lego mario is real 64': 'p64',
+                'lucy s levitation': 'p64',
+                'lucy\'s levitation': 'p64',
+                'mario & luigi dual adventure': 'p64',
+                'mario 64 and yoshi': 'p64',
+                'mario 64 running on a gba': 'p64',
+                'mario escapes peppino s pizza': 'p64',
+                'mario escapes peppino\'s pizza': 'p64',
+                'mario luigi dual adventure': 'p64',
+                'mario s modules': 'p64',
+                'mario s typhoon folly': 'p64',
+                'mario\'s modules': 'p64',
+                'mario\'s typhoon folly': 'p64',
+                'mario64': 'p64',
+                'mystery of the capsmith demo': 'p64',
+                'project beta 64': 'p64',
+                'project fire bubble': 'p64',
+                'project fire-bubble': 'p64',
+                'return to yoshi s island demo 2': 'p64',
+                'return to yoshi\'s island demo 2': 'p64',
+                'shotgun mario 64': 'p64',
+                'sm64 from memory': 'p64',
+                'sm64 melee': 'p64',
+                'sm64 z64': 'p64',
+                'sm64.z64': 'p64',
+                'sonic in mario s mind': 'p64',
+                'sonic in mario\'s mind': 'p64',
+                'super mario 4': 'p64',
+                'super mario 74 & ee': 'p64',
+                'super mario 74 ee': 'p64',
+                'super mario _4': 'p64',
+                'super mario and the monstrous manor': 'p64',
+                'super mario and the treacherous tower': 'p64',
+                'super rpg mario 64 - a vanilla sm64 rpg-esque experience': 'p64',
+                'super rpg mario 64 a vanilla sm64 rpg esque experience': 'p64',
+                'the disaster of brainrot 2 walter s white wet wild adventure': 'p64',
+                'the disaster of brainrot 2 walter\'s white wet wild adventure': 'p64',
+                'the preservation project': 'p64',
+                'totsugeki 64': 'p64',
+                'treble in paradise': 'p64',
+                'tribal tropics': 'p64',
+                'ultrabell': 'p64',
+                'warped worlds his personalized copy - decomp demo': 'p64',
+                'warped worlds his personalized copy decomp demo': 'p64',
+                'wega s challenge': 'p64',
+                'wega\'s challenge': 'p64',
+                'you know what fuck you 1 000 red coins': 'p64',
+                'you know what fuck you, 1,000 red coins': 'p64',
+                'zeta 64 (unfinished)': 'p64',
+                'zeta 64 unfinished': 'p64'
             };
             // v13 ENGINE LOCKS: games VERIFIED broken (or visually wrong) on
             // one engine are LOCKED to the good one - the Engine toggle is
@@ -2705,9 +2809,11 @@
                 'mupen64plus-cpucore': 'cached_interpreter',
                 // RSP - HLE (only + fastest option in WASM builds)
                 'mupen64plus-rsp-plugin': 'hle',
-                // GlideN64 renders on its own thread (needs the pthread core
-                // build - silently ignored by the single-threaded fallback)
-                'mupen64plus-ThreadedRenderer': 'True',
+                // (v18: 'mupen64plus-ThreadedRenderer' REMOVED - GLideN64's
+                // threaded renderer produces a BLACK SCREEN on this WASM
+                // pthread build. Verified in the v18 boot matrix: every game
+                // with it active rendered nothing; removing it restored
+                // video on the same games.)
                 // Rendering (mode-dependent)
                 'mupen64plus-43screensize': SMOOTH ? '320x240' : '640x480',
                 'mupen64plus-aspect': '4:3',
@@ -2757,6 +2863,67 @@
             // override it from the emulator's own settings menu (their
             // saved choice beats this default).
             EJS_defaultOptions['webgl2Enabled'] = 'enabled';
+            // ===== v18: PER-HACK GFX PLUGIN (the "more powerful engine") =====
+            // The ParaLLEl core ships FOUR gfx plugins (glide64 | gln64 |
+            // rice | angrylion). The OGRE-renderer hack family (Mario
+            // Adventure 2 / 35 - and every other RHDC "plugin: OGRE" hack)
+            // draws BLACK on GLideN64 AND on Glide64; angrylion, the accurate
+            // software RDP, is the renderer that draws them. This seeds the
+            // per-hack DEFAULT via the settings-file fix below; the player's
+            // own saved settings still win. ?gfx= overrides for testing.
+            var GAME_GFX_OPTS = {                'mario adventure 2': 'angrylion',
+                'mario adventure 35': 'angrylion'
+                'escape from the jail definitive edition': 'angrylion',
+                'garfield desolation': 'angrylion',
+                'lego mario is real 64': 'rice',
+                'mario s typhoon folly': 'angrylion',
+                'mario\'s typhoon folly': 'angrylion',
+                'mario64': 'angrylion',
+                'sm64 melee': 'angrylion',
+                'super mario 4': 'angrylion',
+                'super mario _4': 'angrylion',
+                'super rpg mario 64 - a vanilla sm64 rpg-esque experience': 'angrylion',
+                'super rpg mario 64 a vanilla sm64 rpg esque experience': 'angrylion',
+                'the disaster of brainrot 2 walter s white wet wild adventure': 'angrylion',
+                'the disaster of brainrot 2 walter\'s white wet wild adventure': 'angrylion',
+                'tribal tropics': 'angrylion'};
+            if (EMU === 'p64') {
+                var gfxDefault = (params.get('gfx') || tableGet(GAME_GFX_OPTS) || '').toLowerCase();
+                if (gfxDefault) {
+                    EJS_defaultOptions['parallel-n64-gfxplugin'] = gfxDefault;
+                    window.__KANTASU_GFX = gfxDefault;
+                }
+            }
+            // ===== v18 SETTINGS-FILE FIX (the defaultOptions dead zone) =====
+            // EJS writes the core's settings file from getCoreSettings():
+            // the saved localStorage record MERGED with defaultOptions - but
+            // when no saved record exists yet (EVERY first-time visitor) it
+            // returns "" and defaultOptions silently NEVER reach the core.
+            // That dead zone is why the tuned options above (and the per-hack
+            // gfxplugin) only ever worked for players who had opened the
+            // settings menu once. Patch the instance method the moment it
+            // appears: keep whatever EJS produced, append any defaultOptions
+            // keys it is missing. Saved player settings still win.
+            (function () {
+                var t0 = Date.now();
+                (function poll() {
+                    var e = window.EJS_emulator;
+                    if (e && typeof e.getCoreSettings === 'function') {
+                        var orig = e.getCoreSettings.bind(e);
+                        e.getCoreSettings = function () {
+                            var s = orig();
+                            var d = window.EJS_defaultOptions || {};
+                            for (var k in d) {
+                                if (s.indexOf(k) === -1) s += k + ' = "' + d[k] + '"\n';
+                            }
+                            return s;
+                        };
+                        window.__KANTASU_SETTINGS_PATCHED = true;
+                        return;
+                    }
+                    if (Date.now() - t0 < 45000) setTimeout(poll, 120);
+                })();
+            })();
 
             // ===== ICON-BURST CAPTURE (?burst=1) =====
             // Thumbnail tooling: dense in-page frame grab right after game
