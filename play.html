@@ -557,30 +557,158 @@
                 if (romUrl && !romUrl.match(/^https?:\/\//)) {
                     romUrl = new URL(romUrl, window.location.href).href;
                 }
-                // ===== v15: BPS PATCH GAMES =====
-                // A rom-hack entry whose rom param points at a .bps patch
-                // (roms/patches/<slug>.bps) is assembled IN THE BROWSER:
-                // fetch the site's own Super Mario 64 (US) cartridge once,
-                // fetch the author's patch, apply it with KantasuBPS (byte-
-                // exact, CRC32-verified in-file), and hand the engine the
-                // result as a clean-named File - the proven upload path
-                // since v7. Each hack costs a few MB of hosting instead of
-                // a full prebuilt ROM, and the base cartridge is shared by
-                // every hack on the site and cached by the browser.
-                if (typeof romUrl === 'string' && /\.bps(?:\?|$)/i.test(romUrl)) {
+                // ===== v17: BPS PATCH GAMES (multi-base + gzip + BYO slot) =====
+                // A rom-hack entry whose rom param points at a .bps patch is
+                // assembled IN THE BROWSER: fetch the site's own cartridge for
+                // that game (SM64 / OoT US 1.2 / MM US 1.0 / BK US 1.0), fetch
+                // the author's patch (shipped .gz - gunzipped natively), apply
+                // it with KantasuBPS (byte-exact, CRC32-verified in-file) and
+                // hand the engine the result as a clean-named File - the
+                // proven upload path since v7. ?base=oot10 patches apply
+                // against the PLAYER'S OWN OoT 1.0 cartridge (BYO slot,
+                // stored once in IndexedDB - some classics only exist as
+                // 1.0-targeting patches and no 1.0 cartridge can be shipped).
+                if (typeof romUrl === 'string' && /\.bps(\.gz)?(\?|$)/i.test(romUrl)) {
                     var patchTitle = gameName || 'Patched Game';
                     var nmEl = document.getElementById('game-name');
-                    if (nmEl) nmEl.textContent = 'Assembling ' + patchTitle + ' from its patch\u2026';
+                    var KB_BASES = {
+                        sm64: 'roms/patches/sm64-base.z64',
+                        oot: 'roms/bases/oot-base.z64',
+                        mm: 'roms/bases/mm-base.z64',
+                        bk: 'roms/bases/bk-base.z64'
+                    };
+                    var baseId = (params.get('base') || 'sm64').toLowerCase();
+                    if (!KB_BASES[baseId] && baseId !== 'oot10') baseId = 'sm64';
+                    async function kbGunzip(u8) {
+                        if (typeof DecompressionStream === 'undefined')
+                            throw new Error('this browser cannot unzip .gz patches');
+                        var out = new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip')));
+                        return new Uint8Array(await out.arrayBuffer());
+                    }
+                    function kbGetOot10Base() {
+                        // the user's own OoT US 1.0 cartridge, stored once
+                        return new Promise(function (resolve, reject) {
+                            var rq = indexedDB.open('kantasu-bases', 1);
+                            rq.onupgradeneeded = function (e) {
+                                var db = e.target.result;
+                                if (!db.objectStoreNames.contains('bases')) db.createObjectStore('bases');
+                            };
+                            rq.onsuccess = function (e) {
+                                var db = e.target.result;
+                                var g = db.transaction('bases', 'readonly').objectStore('bases').get('oot10');
+                                g.onsuccess = function (ev) {
+                                    var row = ev.target.result;
+                                    if (row && row.bytes && row.bytes.length === 33554432) resolve(row.bytes); else resolve(null);
+                                };
+                                g.onerror = function () { resolve(null); };
+                            };
+                            rq.onerror = function () { resolve(null); };
+                        });
+                    }
+                    function kbPutOot10Base(bytes) {
+                        try {
+                            var rq = indexedDB.open('kantasu-bases', 1);
+                            rq.onupgradeneeded = function (e) {
+                                var db = e.target.result;
+                                if (!db.objectStoreNames.contains('bases')) db.createObjectStore('bases');
+                            };
+                            rq.onsuccess = function (e) {
+                                var db = e.target.result;
+                                try { db.transaction('bases', 'readwrite').objectStore('bases').put({ bytes: bytes, added: Date.now() }, 'oot10'); } catch (e2) {}
+                            };
+                        } catch (e) {}
+                    }
+                    function kbCrc32(u8) {
+                        var c, crc = 0 ^ (-1);
+                        for (var i = 0; i < u8.length; i++) {
+                            c = (crc ^ u8[i]) & 0xff;
+                            crc = (crc >>> 8) ^ kbCrcTable[c];
+                        }
+                        return (crc ^ (-1)) >>> 0;
+                    }
+                    var kbCrcTable = (function () {
+                        var t = new Uint32Array(256);
+                        for (var n = 0; n < 256; n++) {
+                            var x = n;
+                            for (var k = 0; k < 8; k++) x = (x & 1) ? (0xEDB88320 ^ (x >>> 1)) : (x >>> 1);
+                            t[n] = x >>> 0;
+                        }
+                        return t;
+                    })();
                     try {
-                        var bResp = await fetch(new URL('roms/patches/sm64-base.z64', document.baseURI).href);
-                        if (!bResp.ok) throw new Error('base ROM HTTP ' + bResp.status);
+                        if (nmEl) nmEl.textContent = 'Assembling ' + patchTitle + '\u2026';
+                        var baseBytes = null;
+                        if (baseId === 'oot10') {
+                            baseBytes = await kbGetOot10Base();
+                            if (!baseBytes) {
+                                // one-time BYO upload UI
+                                baseBytes = await new Promise(function (resolve, reject) {
+                                    var panel = document.createElement('div');
+                                    panel.style.cssText = 'position:fixed;inset:0;z-index:999;background:rgba(1,7,15,.94);display:flex;align-items:center;justify-content:center;';
+                                    panel.innerHTML = '<div style="max-width:520px;margin:20px;background:#0b0e15;border:1px solid #05254f;border-radius:16px;padding:32px;text-align:center;font-family:inherit;">' +
+                                        '<div style="font-size:1.15rem;font-weight:800;letter-spacing:1px;margin-bottom:10px;">This hack patches the Ocarina of Time 1.0 cartridge</div>' +
+                                        '<div style="font-size:.85rem;color:#8795a6;line-height:1.6;margin-bottom:20px;">Point this library at your own <b>OoT (US) 1.0</b> ROM dump once - it stays in this browser (IndexedDB) and every 1.0 hack on the site assembles from it. <b>' + patchTitle + '</b> will start right after.</div>' +
+                                        '<input type="file" id="kb-oot10-file" accept=".z64,.n64,.v64,.zip" style="display:none">' +
+                                        '<button id="kb-oot10-btn" style="background:linear-gradient(135deg,#216cdf,#173e77);color:#fff;border:none;border-radius:12px;padding:12px 26px;font-weight:700;cursor:pointer;font-size:.9rem;">Choose your OoT 1.0 cartridge</button>' +
+                                        '<div id="kb-oot10-err" style="color:#ff8a80;font-size:.78rem;margin-top:12px;min-height:1em;"></div></div>';
+                                    document.body.appendChild(panel);
+                                    var fi = panel.querySelector('#kb-oot10-file');
+                                    var OOT10_CRC = 0xcd16c529, OOT10_SIZE = 33554432;
+                                    function norm32(d) { // .n64/.v64 byteswaps -> big-endian
+                                        var h = d[0];
+                                        if (h === 0x80) return d;
+                                        if (h === 0x37) { var o = new Uint8Array(d.length); for (var i = 0; i < d.length; i += 2) { o[i] = d[i + 1]; o[i + 1] = d[i]; } return o; }
+                                        if (h === 0x40) { var o2 = new Uint8Array(d.length); for (var j = 0; j < d.length; j += 4) { o2[j] = d[j + 3]; o2[j + 1] = d[j + 2]; o2[j + 2] = d[j + 1]; o2[j + 3] = d[j]; } return o2; }
+                                        return d;
+                                    }
+                                    function tryUnzip(d) {
+                                        if (d[0] !== 0x50 || d[1] !== 0x4b) return Promise.resolve(d);
+                                        return new Promise(function (res2) {
+                                            var ds2 = new DecompressionStream('deflate-raw');
+                                            // locate local file header #1 entry: name len @26, extra len @28
+                                            var nl = d[26] | (d[27] << 8), el = d[28] | (d[29] << 8);
+                                            var off = 30 + nl + el;
+                                            var body = d.subarray(off);
+                                            var out2 = new Response(new Blob([body]).stream().pipeThrough(ds2)).arrayBuffer().then(function (ab) { res2(new Uint8Array(ab)); }, function () { res2(d); });
+                                        });
+                                    }
+                                    panel.querySelector('#kb-oot10-btn').addEventListener('click', function () { fi.click(); });
+                                    fi.addEventListener('change', function () {
+                                        var f = fi.files && fi.files[0];
+                                        if (!f) return;
+                                        var errEl = panel.querySelector('#kb-oot10-err');
+                                        errEl.textContent = 'Checking cartridge\u2026';
+                                        f.arrayBuffer().then(function (ab) { return tryUnzip(new Uint8Array(ab)); }).then(function (d) {
+                                            var rom = norm32(d);
+                                            var crc = kbCrc32(rom);
+                                            if (rom.length !== OOT10_SIZE || (crc !== OOT10_CRC && (rom.length !== d.length))) {
+                                                errEl.textContent = 'Not an OoT (US) 1.0 cartridge (' + rom.length + ' bytes). A .z64/.n64/.v64 of OoT US 1.0 is required.';
+                                                return;
+                                            }
+                                            if (crc !== OOT10_CRC) {
+                                                errEl.textContent = 'Checksum mismatch - this is a different OoT version. US 1.0 required.';
+                                                return;
+                                            }
+                                            kbPutOot10Base(rom);
+                                            panel.remove();
+                                            resolve(rom);
+                                        }).catch(function (e2) { errEl.textContent = 'Could not read file: ' + e2.message; });
+                                    });
+                                });
+                            }
+                        } else {
+                            var bResp = await fetch(new URL(KB_BASES[baseId], document.baseURI).href);
+                            if (!bResp.ok) throw new Error('base ROM HTTP ' + bResp.status);
+                            baseBytes = new Uint8Array(await bResp.arrayBuffer());
+                        }
                         var pResp = await fetch(romUrl);
                         if (!pResp.ok) throw new Error('patch HTTP ' + pResp.status);
-                        var baseBytes = new Uint8Array(await bResp.arrayBuffer());
                         var patchBytes = new Uint8Array(await pResp.arrayBuffer());
+                        if (/\.bps\.gz/i.test(romUrl.split('?')[0])) patchBytes = await kbGunzip(patchBytes);
                         if (!window.KantasuBPS) throw new Error('patcher unavailable');
                         var patched = window.KantasuBPS.apply(baseBytes, patchBytes);
                         window.__KANTASU_PATCHED = true; // -> bigrom core routing below
+                        window.__KANTASU_PATCH_BASE = baseId; // -> engine routing below
                         var fileSafe = (patchTitle || 'game').replace(/[\\/:*?"<>|]+/g, '').trim() || 'game';
                         romUrl = new File([patched], fileSafe + '.z64', { type: 'application/octet-stream' });
                     } catch (e) {
@@ -1264,7 +1392,16 @@
                 // SM64 Last Impact: broken on GLideN64 (black screen class);
                 // the hack community's standard advice is ParaLLEl N64, which
                 // runs it with default settings (libretro forum, verified).
-                'sm64 last impact': 'p64'
+                'sm64 last impact': 'p64',
+                // Mario Adventure 2 (1000-star Sonic Adventure 2 crossover):
+                // a huge extended-rom decomp hack - GlideN64 misbehaves on it
+                // (graphical corruption + heavy dips). ParaLLEl/Glide64 is the
+                // hack community's recommendation (RHDC default: ParallelN64).
+                'mario adventure 2': 'p64',
+                // SM64 Ocarina of Time (171-star OoT demake): same class - the
+                // OoT-import geometry trips GlideN64's microcode paths.
+                // ParaLLEl runs it clean.
+                'sm64 ocarina of time': 'p64'
             };
             // v13 ENGINE LOCKS: games VERIFIED broken (or visually wrong) on
             // one engine are LOCKED to the good one - the Engine toggle is
@@ -1365,6 +1502,21 @@
                     "ztar attack 3 - dimensional panic": "m64p",
                     "ztar attack rebooted hint arts": "m64p",
                     "ztar's dream": "m64p",
+                    // v17: z64 hacks with 64 MiB+ patched roms - ParaLLEl's
+                    // stock cart cap is 64 MiB and several of these sit at it,
+                    // so they are locked to the bigrom GlideN64 core (same
+                    // engine, cart cap raised to 256 MiB).
+                    "ocarina of time 4 player edition": "m64p",
+                    "zelda's birthday": "m64p",
+                    "pumkin tower": "m64p",
+                    "banjo-dreamie": "m64p",
+                    "the legend of banjo-kazooie the jiggies of time": "m64p",
+                    "the legend of banjo-kazooie the bear waker": "m64p",
+                    "bk gruntilda's mask": "m64p",
+                    "banjo-kazooie nightbear before christmas": "m64p",
+                    "banjo-kazooie the gruntch stole christmas": "m64p",
+                    "banjo-kazooie stay at home": "m64p",
+                    "banjo-kazooie tooty adventure": "m64p"
             };
             var romPathClean0 = (typeof romUrl === 'string')
                 ? romUrl.split('?')[0]
