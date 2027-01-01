@@ -6,16 +6,13 @@
     <title>Kantasu-Roms</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        /* v13: re-dream theme - the deep space navy + Dreamcast blue +
-           swirl-orange accents of the redream emulator UI. */
+        /* theme: deep space navy + blue + orange accents. */
         :root {
             --bg-primary: #01070f; --bg-secondary: #08090c; --bg-card: #0b0e15;
             --bg-hover: #12161f; --accent: #216cdf; --accent-hover: #ffa500;
             --accent-glow: rgba(33,108,223,0.35); --text-primary: #ffffff;
             --text-secondary: #8795a6; --text-dim: #55606e; --border: #151619;
             --border-hi: #05254f; --border-selected: #ffffff; --red: #e25950;
-            /* skill chip colors */
-            --sk-easy: #4caf50; --sk-medium: #ffa500; --sk-hard: #ff7043; --sk-extreme: #e25950;
         }
         html, body { height: 100%; overflow: hidden; }
         body {
@@ -35,7 +32,8 @@
         .header-left { display: flex; align-items: center; gap: 32px; }
         .logo { font-size: 1.3rem; font-weight: 900; letter-spacing: 3px; text-transform: uppercase; }
         .logo span { color: var(--accent); }
-        .nav { display: flex; gap: 24px; }
+        .nav { display: flex; gap: 24px; align-items: center; }
+        .nav-label { font-size: 0.55rem; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: var(--text-dim); padding-left: 14px; margin-left: 10px; border-left: 1px solid var(--border); }
         .nav-item { font-size: 0.78rem; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--text-secondary); cursor: pointer; padding: 4px 0; border-bottom: 2px solid transparent; transition: color .2s, border-color .2s; user-select: none; }
         .nav-item:hover, .nav-item.active { color: var(--accent-hover); border-bottom-color: var(--accent-hover); }
         .main { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 24px 32px; position: relative; z-index: 1; }
@@ -49,21 +47,22 @@
         .game-card.selected { border-color: var(--border-selected); box-shadow: 0 0 0 2px var(--bg-primary), 0 0 20px var(--accent-glow); transform: scale(1.03); }
         .game-cover { position: absolute; inset: 0; }
         .game-cover img { width: 100%; height: 100%; object-fit: contain; display: block; }
-        .game-overlay { position: absolute; inset: 0; background: linear-gradient(to top, rgba(1,7,15,.96) 0%, rgba(1,7,15,.72) 28%, transparent 62%); display: flex; flex-direction: column; justify-content: flex-end; padding: 12px; opacity: 0; transition: opacity .2s; }
-        .game-card:hover .game-overlay, .game-card.selected .game-overlay { opacity: 1; }
+        /* v15 polish: every card rests with its title + chips visible in a
+           quiet gradient strip (the Steam-grid scanning pattern), so a 200-game
+           library can be browsed without hover-scrubbing every tile. Hover
+           deepens the gradient and lights the play hint. */
+        .game-cover::after { content: ''; position: absolute; inset: 0; border-radius: 7px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.05), inset 0 -1px 0 rgba(0,0,0,.4); pointer-events: none; }
+        .game-overlay { position: absolute; inset: 0; background: linear-gradient(to top, rgba(1,7,15,.95) 0%, rgba(1,7,15,.55) 22%, rgba(1,7,15,0) 46%); display: flex; flex-direction: column; justify-content: flex-end; padding: 12px; transition: background .2s; }
+        .game-card:hover .game-overlay, .game-card.selected .game-overlay { background: linear-gradient(to top, rgba(1,7,15,.97) 0%, rgba(1,7,15,.78) 30%, rgba(1,7,15,.08) 66%); }
+        .game-card:hover .game-system, .game-card.selected .game-system { max-height: 20px; }
+        .game-system { max-height: 0; overflow: hidden; transition: max-height .2s; margin-bottom: 0; }
         @media (prefers-reduced-motion: reduce) {
             .bg-blob { animation: none !important; }
             .game-card, .game-card:hover { transform: none !important; transition: none !important; }
         }
-        .game-title { font-size: 0.88rem; font-weight: 700; line-height: 1.3; margin-bottom: 5px; }
+        .game-title { font-size: 0.82rem; font-weight: 700; line-height: 1.25; margin-bottom: 5px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
         .game-system { font-size: 0.68rem; color: #5b9bff; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; margin-bottom: 6px; }
         .game-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-        .sk-chip { font-size: 0.6rem; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; }
-        .sk-easy { background: rgba(76,175,80,.16); color: #7bd67f; border: 1px solid rgba(76,175,80,.4); }
-        .sk-medium { background: rgba(255,165,0,.14); color: #ffc44d; border: 1px solid rgba(255,165,0,.4); }
-        .sk-hard { background: rgba(255,112,67,.15); color: #ff9d80; border: 1px solid rgba(255,112,67,.4); }
-        .sk-extreme { background: rgba(226,89,80,.16); color: #ff8a80; border: 1px solid rgba(226,89,80,.45); }
-        .len-label { font-size: 0.62rem; color: var(--text-secondary); font-weight: 600; }
         .play-hint { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); font-size: 2.5rem; opacity: 0; transition: opacity .2s; text-shadow: 0 2px 10px rgba(0,0,0,.8); }
         .game-card:hover .play-hint, .game-card.selected .play-hint { opacity: .9; }
         .badge { position: absolute; top: 8px; right: 8px; background: rgba(255,165,0,.92); color: #000; padding: 3px 8px; border-radius: 4px; font-size: 0.62rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
@@ -81,38 +80,26 @@
         .tab-content { display: none; }
         .tab-content.active { display: block; }
 
-        /* ===== FILTER BAR (skill + length + search) ===== */
+        /* ===== FILTER BAR (search + sort) ===== */
         .filter-bar { max-width: 1400px; margin: 0 auto 18px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
         .chip-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
         .chip-row-label { font-size: 0.62rem; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); margin-right: 2px; }
         .fchip { background: rgba(255,255,255,.03); border: 1px solid var(--border); color: var(--text-secondary); padding: 5px 12px; border-radius: 14px; font-size: 0.7rem; font-weight: 700; cursor: pointer; transition: all .15s; letter-spacing: .5px; font-family: inherit; text-transform: uppercase; }
         .fchip:hover { border-color: var(--accent); color: var(--text-primary); }
         .fchip.on { background: rgba(33,108,223,.18); border-color: var(--accent); color: #5b9bff; }
-        .fchip.on.sk-c-easy { background: rgba(76,175,80,.15); border-color: var(--sk-easy); color: #7bd67f; }
-        .fchip.on.sk-c-medium { background: rgba(255,165,0,.13); border-color: var(--sk-medium); color: #ffc44d; }
-        .fchip.on.sk-c-hard { background: rgba(255,112,67,.14); border-color: var(--sk-hard); color: #ff9d80; }
-        .fchip.on.sk-c-extreme { background: rgba(226,89,80,.15); border-color: var(--sk-extreme); color: #ff8a80; }
         .search-box { background: var(--bg-card); border: 1px solid var(--border); color: var(--text-primary); padding: 7px 14px; border-radius: 14px; font-size: 0.8rem; outline: none; width: 220px; transition: border-color .2s, box-shadow .2s; font-family: inherit; }
         .search-box:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+        .fb-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+        .search-wrap { position: relative; display: inline-flex; align-items: center; }
+        .search-wrap .search-box { padding-right: 30px; width: 190px; }
+        .search-clear { position: absolute; right: 4px; width: 22px; height: 22px; border-radius: 50%; border: none; background: rgba(255,255,255,.08); color: var(--text-secondary); font-size: 0.85rem; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .search-clear:hover { background: rgba(255,255,255,.18); color: var(--text-primary); }
+        .sort-box { background: var(--bg-card); border: 1px solid var(--border); color: var(--text-secondary); padding: 7px 10px; border-radius: 14px; font-size: 0.7rem; font-weight: 700; outline: none; cursor: pointer; font-family: inherit; letter-spacing: .5px; text-transform: uppercase; }
+        .sort-box:hover, .sort-box:focus { border-color: var(--accent); color: #5b9bff; }
+        .reset-link { color: #5b9bff; text-decoration: none; font-weight: 700; }
+        .reset-link:hover { text-decoration: underline; }
         .count-note { font-size: 0.72rem; color: var(--text-dim); margin-left: auto; white-space: nowrap; }
 
-        /* ===== DREAMCAST SECTION ===== */
-        .section-head { max-width: 1400px; margin: 34px auto 14px; display: flex; align-items: baseline; gap: 12px; }
-        .section-head h3 { font-size: 0.95rem; letter-spacing: 2.5px; text-transform: uppercase; font-weight: 800; color: var(--text-primary); }
-        .section-head .sub { font-size: 0.74rem; color: var(--text-secondary); }
-        .byo-note { max-width: 1400px; margin: 12px auto 0; background: rgba(33,108,223,.06); border: 1px solid var(--border-hi); border-radius: 10px; padding: 14px 18px; font-size: 0.78rem; color: var(--text-secondary); line-height: 1.55; }
-        .byo-note b { color: #5b9bff; }
-        .byo-note .hint { color: var(--text-dim); }
-        .byo-card { position: relative; aspect-ratio: 1/1; background: linear-gradient(160deg, #0b0e15 0%, #05070c 100%); border-radius: 10px; overflow: hidden; cursor: pointer; transition: transform .15s, box-shadow .15s; border: 3px solid transparent; outline: none; }
-        .byo-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,.55); border-color: var(--border-hi); }
-        .byo-card.selected { border-color: var(--border-selected); box-shadow: 0 0 0 2px var(--bg-primary), 0 0 20px var(--accent-glow); transform: scale(1.03); }
-        .byo-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: .82; transition: opacity .2s; }
-        .byo-card:hover img { opacity: 1; }
-        .byo-card .byo-overlay { position: absolute; inset: 0; background: linear-gradient(to top, rgba(1,7,15,.96) 0%, rgba(1,7,15,.66) 30%, transparent 60%); display: flex; flex-direction: column; justify-content: flex-end; padding: 12px; opacity: 0; transition: opacity .2s; }
-        .byo-card:hover .byo-overlay, .byo-card.selected .byo-overlay { opacity: 1; }
-        .byo-cta { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 0.66rem; font-weight: 800; color: #ffa500; text-transform: uppercase; letter-spacing: 1px; }
-        .byo-cta::before { content: '\2197'; font-size: 0.8rem; }
-        .byo-added { position: absolute; top: 8px; right: 8px; background: rgba(76,175,80,.92); color: #06230a; padding: 3px 8px; border-radius: 4px; font-size: 0.6rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; pointer-events: none; }
 
         .library-note { max-width: 1400px; margin: 22px auto 0; text-align: center; font-size: 0.74rem; color: var(--text-dim); line-height: 1.5; }
         /* ===== UPLOAD SECTION ===== */
@@ -156,7 +143,6 @@
         .manage-item .info .meta { font-size: 0.72rem; color: var(--text-secondary); display: flex; gap: 12px; }
         .manage-item .info .meta .tag { padding: 2px 8px; border-radius: 4px; background: rgba(33,108,223,.15); color: #5b9bff; font-weight: 600; }
         .manage-item .info .meta .tag.hack { background: rgba(255,165,0,.13); color: #ffc44d; }
-        .manage-item .info .meta .tag.dc { background: rgba(226,89,80,.13); color: #ff8a80; }
         .btn-delete { background: transparent; border: 1px solid rgba(226,89,80,.4); color: var(--red); padding: 8px 16px; border-radius: 8px; font-size: 0.75rem; font-weight: 700; cursor: pointer; transition: all .2s; text-transform: uppercase; letter-spacing: 1px; }
         .btn-delete:hover { background: rgba(226,89,80,.15); border-color: var(--red); }
 
@@ -188,7 +174,6 @@
         .gm-body { padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 1; }
         .gm-title { font-size: 1.12rem; font-weight: 800; line-height: 1.25; }
         .gm-system { font-size: 0.68rem; color: #5b9bff; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; }
-        .gm-meta { display: flex; gap: 8px; flex-wrap: wrap; }
         .gm-review { font-size: 0.86rem; color: #b9c4d4; line-height: 1.55; margin: 2px 0; }
         .gm-review.no-review { color: var(--text-dim); font-style: italic; }
         .gm-actions { margin-top: auto; display: flex; gap: 10px; align-items: center; }
@@ -197,18 +182,10 @@
         .gm-close { position: absolute; top: 10px; right: 10px; background: rgba(1,7,15,.6); border: 1px solid var(--border); color: var(--text-secondary); width: 30px; height: 30px; border-radius: 8px; font-size: 1rem; cursor: pointer; }
         .gm-close:hover { color: #fff; border-color: var(--accent); }
         .info-btn { position: absolute; bottom: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; background: rgba(1,7,15,.72); border: 1px solid rgba(33,108,223,.5); color: #5b9bff; font-size: 0.8rem; font-weight: 700; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 5; opacity: 0; transition: opacity .15s; }
-        .game-card:hover .info-btn, .byo-card:hover .info-btn { opacity: 1; }
+        .game-card:hover .info-btn { opacity: 1; }
         .info-btn:hover { background: rgba(33,108,223,.35); color: #fff; }
         @media (max-width: 620px) { .gm-panel { flex-direction: column; } .gm-cover { width: 100%; height: 180px; object-fit: contain; } }
 
-        /* ===== BATCH BRING-YOUR-OWN ===== */
-        .byo-drop { max-width: 1400px; margin: 26px auto 0; border: 2px dashed var(--border-hi); border-radius: 12px; padding: 30px; text-align: center; cursor: pointer; transition: all .2s; background: rgba(33,108,223,.03); }
-        .byo-drop:hover, .byo-drop.dragover { border-color: var(--accent); background: rgba(33,108,223,.08); }
-        .byo-drop .big { font-size: 1rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-primary); margin-bottom: 6px; }
-        .byo-drop .small { font-size: 0.78rem; color: var(--text-secondary); line-height: 1.5; }
-        .byo-result { max-width: 760px; margin: 14px auto 0; font-size: 0.8rem; line-height: 1.7; color: var(--text-secondary); }
-        .byo-result b { color: #7bd67f; }
-        .byo-result .warn { color: #ffc44d; }
 
         @media (max-width: 768px) {
             .header { padding: 0 16px; height: 50px; }
@@ -237,7 +214,7 @@
             <nav class="nav">
                 <div class="nav-item active" data-tab="og-roms" tabindex="0">Games</div>
                 <div class="nav-item" data-tab="rom-hacks" tabindex="0">Rom Hacks</div>
-                <div class="nav-item" data-tab="dreamcast" tabindex="0">Dreamcast</div>
+                <span class="nav-label" aria-hidden="true">Yours</span>
                 <div class="nav-item" data-tab="your-games" tabindex="0">Your Games</div>
                 <div class="nav-item" data-tab="manage" tabindex="0">Manage</div>
             </nav>
@@ -253,47 +230,24 @@
         <div id="rom-hacks" class="tab-content">
             <div class="filter-bar" id="filters-rom-hacks"></div>
             <div class="games-grid" id="hacks-grid"></div>
-            <div class="library-note">86 hacks, each one BPS-patched from the site's own Super Mario 64 cartridge - no downloads from random sites. Community-rated skill + length on every card; open the &#9432; for the review.</div>
-        </div>
-        <div id="dreamcast" class="tab-content">
-            <div class="filter-bar" id="filters-dreamcast"></div>
-            <div class="games-grid" id="dc-grid"></div>
-            <div class="section-head">
-                <h3>Bring your own dumps</h3>
-                <div class="sub">the classics the site can't ship &mdash; drop in your own files and they play with full saves + categories</div>
-            </div>
-            <div class="byo-note">
-                <b>How this works:</b> this site doesn't distribute commercial games. If you own a Dreamcast game, rip your own disc
-                (GDI / CHD / CDI) or bring your existing dump, click a tile below, and pick the file &mdash; it's added to <b>Your Games</b> with its
-                cover, difficulty and length already filled in, and runs on the Flycast engine with the same constant-60fps tuning, autosaves
-                and resume points as everything else. Your file never leaves your browser. <span class="hint">Tip: CHD and GDI are the most accurate formats; CDI is fine for most games.</span>
-            </div>
-            <div class="games-grid" id="byo-grid" style="margin-top:16px"></div>
-            <div class="byo-drop" id="byo-batch" title="">
-                <div class="big">Bulk add your dumps</div>
-                <div class="small">Drop many files at once (or click to pick) &mdash; Dreamcast GDI/CHD/CDI/CUE/ISO or N64 z64/n64/zip/7z.<br>
-                Files that match a known Dreamcast classic get its cover + categories automatically; everything else is added with the filename as its title. Nothing is uploaded &mdash; everything stays in this browser.</div>
-            </div>
-            <input type="file" id="byo-batch-input" multiple accept=".gdi,.chd,.cdi,.cue,.iso,.bin,.elf,.zip,.7z,.z64,.n64,.v64" hidden>
-            <div class="byo-result" id="byo-result"></div>
+            <div class="library-note">206 hacks - the first 86 ship prebuilt; the rest are assembled in your browser from each author's own BPS patch and the site's Super Mario 64 cartridge. Open &#9432; for the description.</div>
         </div>
         <div id="your-games" class="tab-content">
             <div class="games-grid" id="your-grid"></div>
             <div class="panel">
                 <div class="panel-header">
                     <h2>Add Your Game</h2>
-                    <p>Upload a ROM file (N64: z64, n64, zip, 7z &middot; Dreamcast: cdi, gdi, chd, cue, iso) with a custom icon. Stored locally in your browser - it never leaves this device.</p>
+                    <p>Upload a ROM file (z64, n64, zip, 7z) with a custom icon. Stored locally in your browser - it never leaves this device.</p>
                 </div>
                 <div class="panel-body">
                     <div class="form-row">
                         <div class="form-group"><label for="game-name-input">Game Name</label><input type="text" id="game-name-input" placeholder="Enter game name"></div>
                         <div class="form-group">
-                            <label for="game-category">Library Section (N64 games)</label>
+                            <label for="game-category">Library Section</label>
                             <select id="game-category">
                                 <option value="og-roms">Base Games</option>
                                 <option value="rom-hacks">Rom Hacks</option>
                             </select>
-                            <div class="sys-note" id="dc-sys-note">Dreamcast file detected &mdash; it will be added to the Dreamcast library automatically.</div>
                         </div>
                     </div>
                     <div class="form-row">
@@ -313,7 +267,7 @@
                                 <div class="text">Drop ROM here or click to browse</div>
                                 <div class="filename" id="rom-filename"></div>
                             </div>
-                            <input type="file" id="rom-input" accept=".zip,.7z,.z64,.n64,.v64,.cdi,.gdi,.chd,.cue,.iso,.bin" hidden>
+                            <input type="file" id="rom-input" accept=".zip,.7z,.z64,.n64,.v64" hidden>
                         </div>
                     </div>
                     <button class="btn" id="add-game-btn" disabled>Add Game</button>
@@ -360,7 +314,7 @@
             <span><span class="key">Esc</span> back</span>
             <span>controller supported</span>
         </div>
-        <div>N64 + Dreamcast &#183; saves follow you across every engine</div>
+        <div>Nintendo 64 &#183; saves follow you across engines</div>
     </footer>
 
     <!-- Game info modal: review + stats. Opened by the (i) button on any card. -->
@@ -372,7 +326,6 @@
             <div class="gm-body">
                 <h3 class="gm-title" id="gm-title"></h3>
                 <div class="gm-system" id="gm-system"></div>
-                <div class="gm-meta" id="gm-meta"></div>
                 <p class="gm-review" id="gm-review"></p>
                 <div class="gm-actions">
                     <button class="gm-play" id="gm-play">&#9654; Play</button>
@@ -419,139 +372,227 @@
         function dbGetAll() { return new Promise((resolve, reject) => { const tx = db.transaction(['games'], 'readonly'); const req = tx.objectStore('games').getAll(); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); }); }
         function dbDelete(id) { return new Promise((resolve, reject) => { const tx = db.transaction(['games'], 'readwrite'); tx.objectStore('games').delete(id); tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); }); }
 
-        /* ===== LIBRARY =====
-           v13: every game now carries skill (community-rated difficulty,
-           RHDC romhacking.com scale) + hours (approximate casual completion
-           time, a community estimate) + lb (length bucket for filtering:
-           1 <3h, 2 3-8h, 3 8-15h, 4 15h+). */
+        /* ===== LIBRARY ===== */
         const builtinGames = {
             'og-roms': [
-                { id:'b1', title:'Super Mario 64', system:'Nintendo 64', rom:'roms/og-roms/super-mario-64.zip', cover:'icons/Super Mario 64.webp', skill:'medium', hours:'~12h', lb:3 },
-                { id:'b2', title:'The Legend of Zelda: Ocarina of Time', system:'Nintendo 64', rom:'roms/og-roms/ocarina-of-time.zip', cover:'icons/The Legend of Zelda - Ocarina of Time.webp', skill:'medium', hours:'~20h', lb:4 },
-                { id:'b3', title:"The Legend of Zelda: Majora's Mask", system:'Nintendo 64', rom:'roms/og-roms/majoras-mask.zip', cover:"icons/The Legend of Zelda - Majora's Mask.webp", skill:'hard', hours:'~15h+', lb:4 },
-                { id:'b4', title:'Banjo-Kazooie', system:'Nintendo 64', rom:'roms/og-roms/banjo-kazooie.zip', cover:'icons/Banjo-Kazooie.webp', skill:'easy', hours:'~10h', lb:3 },
-                { id:'b5', title:'Pokemon Stadium 2', system:'Nintendo 64', rom:'roms/og-roms/pokemon-stadium-2.zip', cover:'icons/Pokemon Stadium 2.webp', skill:'medium', hours:'~20h', lb:4 }
+                { id:'b1', title:'Super Mario 64', system:'Nintendo 64', rom:'roms/og-roms/super-mario-64.zip', cover:'icons/Super Mario 64.webp', desc:'The 1996 launch title that set the template for 3D platforming - analog movement, a free camera, and 120 stars to collect across Peach\'s castle.' },
+                { id:'b2', title:'The Legend of Zelda: Ocarina of Time', system:'Nintendo 64', rom:'roms/og-roms/ocarina-of-time.zip', cover:'icons/The Legend of Zelda - Ocarina of Time.webp', desc:'Link\'s N64 debut - Z-targeting, a day/night cycle and a child-to-adult time jump across Hyrule. Routinely on the shortlist of the greatest games ever made.' },
+                { id:'b3', title:"The Legend of Zelda: Majora's Mask", system:'Nintendo 64', rom:'roms/og-roms/majoras-mask.zip', cover:"icons/The Legend of Zelda - Majora's Mask.webp", desc:'The dark sequel built on Ocarina\'s engine: a repeating three-day cycle, 24 transformable masks and a moon falling on Termina. Shorter than OoT, stranger and denser.' },
+                { id:'b4', title:'Banjo-Kazooie', system:'Nintendo 64', rom:'roms/og-roms/banjo-kazooie.zip', cover:'icons/Banjo-Kazooie.webp', desc:'Rare\'s collect-a-thon landmark - 100 jiggies, 900 notes and a bear-and-bird moveset that keeps expanding, capped by the Grunty\'s Furnace Fun quiz finale.' },
+                { id:'b5', title:'Pokemon Stadium 2', system:'Nintendo 64', rom:'roms/og-roms/pokemon-stadium-2.zip', cover:'icons/Pokemon Stadium 2.webp', desc:'All 251 Pokemon of the Gold/Silver era in 3D - Gym Leader Castle, free battles, minigames and Transfer Pak support for your own Game Boy team.' }
             ],
             'rom-hacks': [
-                { id:'h1',  title:'B3313 Unabandoned', system:'SM64 Mod', rom:'roms/rom-hacks/B3313.zip', cover:'icons/B3313.webp', skill:'hard', hours:'40h+', lb:4, stars:471 },
-                { id:'h2',  title:'Banjo Kazooie Nostalgia 64', system:'BK Mod', rom:'roms/rom-hacks/Banjo Kazooie Nostalgia 64.zip', cover:'icons/Banjo Kazooie Nostalgia 64.webp', skill:'medium', hours:'~10h', lb:3 },
-                { id:'h3',  title:'Dream 64', system:'SM64 Mod', rom:'roms/rom-hacks/Dream 64.zip?v=og1', cover:'icons/Dream 64.webp', skill:'medium', hours:'~3h', lb:2, stars:30 },
-                { id:'h4',  title:'Mario in the Dreamscape', system:'SM64 Mod', rom:'roms/rom-hacks/Mario in the Dreamscape.zip', cover:'icons/Mario in the Dreamscape.webp', skill:'hard', hours:'~12h', lb:3, stars:145 },
-                { id:'h5',  title:'Mario in the Multiverse', system:'SM64 Mod', rom:'roms/rom-hacks/Mario in the Multiverse.zip', cover:'icons/Mario in the Multiverse.webp', skill:'hard', hours:'~10h', lb:3, stars:123 },
-                { id:'h6',  title:'Mario in the Multiverse - The Dream Comet', system:'SM64 Mod', rom:'roms/rom-hacks/Mario in the Multiverse - The Dream Comet.zip', cover:'icons/Mario in the Multiverse - The Dream Comet.webp', skill:'extreme', hours:'~11h', lb:3, stars:132 },
-                { id:'h7',  title:'SM64 Beyond the Cursed Mirror', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Beyond the Cursed Mirror.zip', cover:'icons/SM64 Beyond the Cursed Mirror.webp', skill:'hard', hours:'~10h', lb:3, stars:120 },
-                { id:'h8',  title:'SM64 Ocarina of Time', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Ocarina of Time.zip', cover:'icons/SM64 Ocarina of Time.webp', skill:'medium', hours:'~14h', lb:3, stars:171 },
-                { id:'h9',  title:'SM64 Randomizer', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Randomizer.zip', cover:'icons/SM64 Randomizer.webp', skill:'medium', hours:'varies', lb:2, stars:120 },
-                { id:'h10', title:'SM64 The Nostalgia Trip', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 The Nostalgia Trip.zip?v=og1', cover:'icons/SM64 The Nostalgia Trip.webp', skill:'medium', hours:'~6h', lb:2, stars:70, desc:'A love letter to mid-2000s flash-era Mario - deliberately uncanny, warmly familiar, and weirdly moving. Play it for the feeling, not the challenge.' },
-                { id:'h11', title:'Super Mario 64 - Another Mario Adventure', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario 64 - Another Mario Adventure.zip', cover:'icons/Super Mario 64 - Another Mario Adventure.webp', skill:'medium', hours:'~10h', lb:3, stars:120, desc:'A polished 120-star campaign of fully new levels with classic pacing. The name is modest; the quality is anything but.' },
-                { id:'h12', title:'Super Mario 64 Land', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario 64 Land.zip', cover:'icons/Super Mario 64 Land.webp', skill:'hard', hours:'~11h', lb:3, stars:131, desc:'2D-Mario level design philosophy ported to 3D - tight, compact, linear courses with a star loop that respects your time. One of the most praised design hacks of its year.' },
-                { id:'h13', title:'Super Mario 74', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario 74.zip', cover:'icons/Super Mario 74.webp', skill:'hard', hours:'~15h+', lb:4, stars:151, desc:'The legendary precision gauntlet - 151 stars of demanding, intricate platforming that defined the SM74-hard era. Not kaizo, but it will make you earn every star.' },
-                { id:'h14', title:'Super Mario Star Road', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario Star Road.zip', cover:'icons/Super Mario Star Road.webp', skill:'hard', hours:'~11h', lb:3, stars:130, desc:'The classic. 130 stars of new worlds that feel like Nintendo made them - the friendliest first rom hack ever and still the standard everyone else is measured against.' },
-                { id:'h15', title:'The Backrooms 64', system:'SM64 Mod', rom:'roms/rom-hacks/The Backrooms 64.zip', cover:'icons/The Backrooms 64.webp', skill:'medium', hours:'~2h', lb:1, desc:'A short, genuinely unsettling walk through the liminal backrooms - noclip included. Best played with headphones and a willingness to be followed.' },
-                { id:'h16', title:'B3313', system:'SM64 Mod', rom:'roms/rom-hacks/B3313 Original.zip?v=og1', cover:'icons/B3313 Original.webp', skill:'hard', hours:'40h+', lb:4, stars:460, desc:'The original Internal Plexus build that started the whole personalized-copies mythology - 460 stars of iceberg rooms and beta archaeology. Unabandoned is its modern continuation; this is the raw source.' },
-                { id:'h17', title:'BAZR', system:'SM64 Mod', rom:'roms/rom-hacks/BAZR.zip', cover:'icons/BAZR.webp', skill:'hard', hours:'~2h', lb:1, stars:17, desc:'A compact concept piece built around speed and flow - short, sharp, and rated extremely well for what it does. A palette cleanser between big campaigns.' },
-                { id:'h18', title:'Beauty', system:'SM64 Mod', rom:'roms/rom-hacks/Beauty.zip', cover:'icons/Beauty.webp', skill:'extreme', hours:'~5h', lb:2, desc:'A gorgeous hack with a bite: the painterly visuals hide kaizo-grade precision platforming - do not let the pastels fool you. Short, beautiful, and mean.' },
-                { id:'h19', title:'Blooming Blossoms', system:'SM64 Mod', rom:'roms/rom-hacks/Blooming Blossoms.zip', cover:'icons/Blooming Blossoms.webp', skill:'hard', hours:'~9h', lb:3, stars:111, desc:'A bright, springtime campaign with consistently pretty worlds and fair difficulty. A great second hack after Star Road.' },
-                { id:'h20', title:'Dadas Modelling Disaster 64', system:'SM64 Mod', rom:'roms/rom-hacks/Dadas Modelling Disaster 64.zip', cover:'icons/Dadas Modelling Disaster 64.webp', skill:'easy', hours:'~2h', lb:1, desc:'The famous Dada experiment - broken collision, impossible geometry and chaos played straight. A meme hack with an artistic streak and a cult following.' },
-                { id:'h21', title:'Eureka', system:'SM64 Mod', rom:'roms/rom-hacks/Eureka.zip', cover:'icons/Eureka.webp', skill:'medium', hours:'~8h', lb:3, stars:100, desc:'A puzzle-first hack where the stars are solved, not just collected - 100 stars of lightbulb moments and clean design.' },
-                { id:'h22', title:'Katze Stuck in the Toilet 64', system:'SM64 Mod', rom:'roms/rom-hacks/Katze Stuck in the Toilet 64.zip', cover:'icons/Katze Stuck in the Toilet 64.webp', skill:'medium', hours:'~3h', lb:2, stars:40, desc:'A short joke hack with actual heart (and plumbing) - 40 stars of self-aware absurdity that respects your evening.' },
-                { id:'h23', title:'Mario in the Colorful Lands', system:'SM64 Mod', rom:'roms/rom-hacks/Mario in the Colorful Lands.zip', cover:'icons/Mario in the Colorful Lands.webp', skill:'hard', hours:'~8h', lb:3, stars:93, desc:'A vibrant, full-length campaign of color-themed worlds - one of the more underrated full hacks, with a difficulty curve that respects beginners while still landing late-game challenges.' },
-                { id:'h24', title:"Mario's New Comet", system:'SM64 Mod', rom:"roms/rom-hacks/Mario's New Comet.zip", cover:"icons/Mario's New Comet.webp", skill:'medium', hours:'~8h', lb:3 },
-                { id:'h25', title:'Omega Mario', system:'SM64 Mod', rom:'roms/rom-hacks/Omega Mario.zip', cover:'icons/Omega Mario.webp', skill:'extreme', hours:'~10h', lb:3, stars:121, desc:'One of the hardest major hacks ever made - 121 stars of brutal, intricate platforming. Rated 7+/10 difficulty: for veterans only, and a rite of passage for them.' },
-                { id:'h26', title:'Only Up', system:'SM64 Mod', rom:'roms/rom-hacks/Only Up.zip', cover:'icons/Only Up.webp', skill:'extreme', hours:'<1h', lb:1, desc:'The vertical meme as a pure platforming gauntlet - one star, one climb, no saves. You will fall. Everyone falls.' },
-                { id:'h27', title:'Peachs Fury', system:'SM64 Mod', rom:'roms/rom-hacks/Peachs Fury.zip', cover:'icons/Peachs Fury.webp', skill:'medium', hours:'~4h', lb:2, desc:'A compact Bowser\'s-Fury-style open playground - grab shards, dodge the fury boss, feel the pace of a modern Mario in a 1996 engine.' },
-                { id:'h28', title:'Serene Fusion', system:'SM64 Mod', rom:'roms/rom-hacks/PJSF.zip', cover:'icons/PJSF.webp', skill:'hard', hours:'~7h', lb:2, stars:80, desc:'A calm, flowing exploration hack - no death pressure, just collection and atmosphere. Genuinely meditative.' },
-                { id:'h29', title:'Power Star Madness', system:'SM64 Mod', rom:'roms/rom-hacks/Power Star Madness.zip', cover:'icons/Power Star Madness.webp', skill:'hard', hours:'~15h+', lb:4, stars:187, desc:'187 stars of nonstop content across dense, challenging worlds - one of the biggest hacks on the site by raw scope.' },
-                { id:'h30', title:'PPSH', system:'SM64 Mod', rom:'roms/rom-hacks/PPSH.zip', cover:'icons/PPSH.webp', skill:'medium', hours:'~3h', lb:2, desc:'A compact, punchy hack with its own identity - short enough to finish in an evening, polished enough to remember.' },
-                { id:'h31', title:'Regular Pasta', system:'SM64 Mod', rom:'roms/rom-hacks/Regular Pasta.zip', cover:'icons/Regular Pasta.webp', skill:'hard', hours:'<1h', lb:1, desc:'The anti-hack: a deliberately plain, minimalist gag that became a beloved palate cleanser. Under an hour, weirdly moreish.' },
-                { id:'h32', title:'SM64 Decades Later', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Decades Later.zip', cover:'icons/SM64 Decades Later.webp', skill:'medium', hours:'~8h', lb:3, desc:'A wistful aged-up Mushroom Kingdom where the world moved on without Mario - a mood piece with real melancholy under the platforming.' },
-                { id:'h33', title:'SM64 Last Impact', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Last Impact.zip', cover:'icons/SM64 Last Impact.webp', skill:'hard', hours:'~12h', lb:3, stars:130, desc:'Kaze\'s landmark - a full sequel-grade campaign with new physics, moves, bosses and 130 stars. One of the most complete hacks ever made and famously demanding on emulators.' },
-                { id:'h34', title:'SM64 Redux', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Redux.zip', cover:'icons/SM64 Redux.webp', skill:'medium', hours:'~10h', lb:3, stars:120, desc:'SM64 remastered: higher-detail geometry, quality-of-life fixes and cleaned-up visuals while keeping the original design 1:1. The best way to replay vanilla.' },
-                { id:'h35', title:'SM64 Sapphire', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Sapphire.zip', cover:'icons/SM64 Sapphire.webp', skill:'medium', hours:'~3h', lb:2, stars:30, desc:'A jewel-toned mini-campaign with tight design and a coherent visual identity. Small, but every star is placed with intent.' },
-                { id:'h36', title:'Super Mario 64 Dog Collab', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario 64 Dog Collab.zip', cover:'icons/Super Mario 64 Dog Collab.webp', skill:'medium', hours:'~6h', lb:2, stars:73, desc:'The scene\'s collab showcase - many builders, one dog-themed package, 73 stars of varied ideas held together by pure enthusiasm.' },
-                { id:'h37', title:'Super Mario 64 Rogue Chaos Edition', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario 64 Rogue Chaos Edition.zip', cover:'icons/Super Mario 64 Rogue Chaos Edition.webp', skill:'hard', hours:'varies', lb:2, stars:120, desc:'Every session rolls random chaos effects on a 120-star framework - the replayability machine. Expect gravity flips, model swaps and sudden helpful AI.' },
-                { id:'h38', title:'The Patchmakers Workshop', system:'SM64 Mod', rom:'roms/rom-hacks/The Patchmakers Workshop.zip', cover:'icons/The Patchmakers Workshop.webp', skill:'medium', hours:'~4h', lb:2, desc:'A builder\'s playground of experimental levels and techniques - read it as the scene\'s sketchbook, and enjoy the hits.' },
-                { id:'h39', title:'The Yoshi Garden', system:'SM64 Mod', rom:'roms/rom-hacks/The Yoshi Garden.zip', cover:'icons/The Yoshi Garden.webp', skill:'medium', hours:'~11h', lb:3, stars:132, desc:'A serene Yoshi-themed garden world with 132 stars of gentle, generous design. The comfiest hack on the site.' },
-                { id:'h40', title:'Through the Ages', system:'SM64 Mod', rom:'roms/rom-hacks/Through the Ages.zip', cover:'icons/Through the Ages.webp', skill:'medium', hours:'~8h', lb:3, stars:95, desc:'A journey through Mario\'s history, era by era - 95 stars of homage levels that know exactly what they\'re referencing.' },
-                { id:'h41', title:'Universal Constellation', system:'SM64 Mod', rom:'roms/rom-hacks/Universal Constellation.zip', cover:'icons/Universal Constellation.webp', skill:'extreme', hours:'35h+', lb:4, stars:410, desc:'One of the most demanding full campaigns ever built - 410 stars across a galaxy of worlds. For players who want a hack to be a lifestyle.' },
+                { id:'h1',  title:'B3313 Unabandoned', system:'SM64 Mod', rom:'roms/rom-hacks/B3313.zip', cover:'icons/B3313.webp', desc:'The definitive build of the infamous \'personalized copies\' creepypasta hack - a labyrinthine castle where every door hides a different reality, 471 stars deep. Equal parts fascinating and unsettling; the community keeps refining it, hence Unabandoned.' },
+                { id:'h2',  title:'Banjo Kazooie Nostalgia 64', system:'BK Mod', rom:'roms/rom-hacks/Banjo Kazooie Nostalgia 64.zip', cover:'icons/Banjo Kazooie Nostalgia 64.webp', desc:'Banjo-Kazooie rebuilt inside the SM64 engine - Spiral Mountain energy, collect-a-thon pacing and Rare-era charm swapped into Mario\'s moveset. Plays exactly like the crossover it sounds like.' },
+                { id:'h3',  title:'Dream 64', system:'SM64 Mod', rom:'roms/rom-hacks/Dream 64.zip?v=og1', cover:'icons/Dream 64.webp', desc:'A short, dreamlike drift through surreal, soft-edged worlds - 30 stars of atmosphere over challenge. The one to play when you want SM64 to feel like a half-remembered dream.' },
+                { id:'h4',  title:'Mario in the Dreamscape', system:'SM64 Mod', rom:'roms/rom-hacks/Mario in the Dreamscape.zip', cover:'icons/Mario in the Dreamscape.webp', desc:'A big, ambitious dream-world campaign - 145 stars across sprawling custom courses with a darker edge than vanilla. One of the more complete second-adventure hacks.' },
+                { id:'h5',  title:'Mario in the Multiverse', system:'SM64 Mod', rom:'roms/rom-hacks/Mario in the Multiverse.zip', cover:'icons/Mario in the Multiverse.webp', desc:'123 stars hopping between parallel-universe versions of the same kingdom - each world remixes familiar geometry into something new. Hard, creative, and generous with content.' },
+                { id:'h6',  title:'Mario in the Multiverse - The Dream Comet', system:'SM64 Mod', rom:'roms/rom-hacks/Mario in the Multiverse - The Dream Comet.zip', cover:'icons/Mario in the Multiverse - The Dream Comet.webp', desc:'The kaizo companion to Multiverse - 132 stars of precision platforming, hint-art hunts and set-piece slides. Genuinely extreme; the red chip is earned.' },
+                { id:'h7',  title:'SM64 Beyond the Cursed Mirror', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Beyond the Cursed Mirror.zip', cover:'icons/SM64 Beyond the Cursed Mirror.webp', desc:'A cursed mirror replaces the painting hub - 120 stars of moody, cohesive level design that stays strong from first course to final boss. Consistently rated among the best full-length hacks.' },
+                { id:'h8',  title:'SM64 Ocarina of Time', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Ocarina of Time.zip', cover:'icons/SM64 Ocarina of Time.webp', desc:'Ocarina of Time demade into the SM64 engine - Kokiri Forest to Hyrule Castle, 171 stars, bosses and all. An absurd scope executed with real care.' },
+                { id:'h9',  title:'SM64 Randomizer', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Randomizer.zip', cover:'icons/SM64 Randomizer.webp', desc:'Every run re-rolls star placement, courses and logic - the endless mode for anyone who has 120-star\'d everything else. Varied is the whole point.' },
+                { id:'h10', title:'SM64 The Nostalgia Trip', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 The Nostalgia Trip.zip?v=og1', cover:'icons/SM64 The Nostalgia Trip.webp', desc:'A love letter to mid-2000s flash-era Mario - deliberately uncanny, warmly familiar, and weirdly moving. Play it for the feeling, not the challenge.' },
+                { id:'h11', title:'Super Mario 64 - Another Mario Adventure', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario 64 - Another Mario Adventure.zip', cover:'icons/Super Mario 64 - Another Mario Adventure.webp', desc:'A polished 120-star campaign of fully new levels with classic pacing. The name is modest; the quality is anything but.' },
+                { id:'h12', title:'Super Mario 64 Land', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario 64 Land.zip', cover:'icons/Super Mario 64 Land.webp', desc:'2D-Mario level design philosophy ported to 3D - tight, compact, linear courses with a star loop that respects your time. One of the most praised design hacks of its year.' },
+                { id:'h13', title:'Super Mario 74', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario 74.zip', cover:'icons/Super Mario 74.webp', desc:'The legendary precision gauntlet - 151 stars of demanding, intricate platforming that defined the SM74-hard era. Not kaizo, but it will make you earn every star.' },
+                { id:'h14', title:'Super Mario Star Road', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario Star Road.zip', cover:'icons/Super Mario Star Road.webp', desc:'The classic. 130 stars of new worlds that feel like Nintendo made them - the friendliest first rom hack ever and still the standard everyone else is measured against.' },
+                { id:'h15', title:'The Backrooms 64', system:'SM64 Mod', rom:'roms/rom-hacks/The Backrooms 64.zip', cover:'icons/The Backrooms 64.webp', desc:'A short, genuinely unsettling walk through the liminal backrooms - noclip included. Best played with headphones and a willingness to be followed.' },
+                { id:'h16', title:'B3313', system:'SM64 Mod', rom:'roms/rom-hacks/B3313 Original.zip?v=og1', cover:'icons/B3313 Original.webp', desc:'The original Internal Plexus build that started the whole personalized-copies mythology - 460 stars of iceberg rooms and beta archaeology. Unabandoned is its modern continuation; this is the raw source.' },
+                { id:'h17', title:'BAZR', system:'SM64 Mod', rom:'roms/rom-hacks/BAZR.zip', cover:'icons/BAZR.webp', desc:'A compact concept piece built around speed and flow - short, sharp, and rated extremely well for what it does. A palette cleanser between big campaigns.' },
+                { id:'h18', title:'Beauty', system:'SM64 Mod', rom:'roms/rom-hacks/Beauty.zip', cover:'icons/Beauty.webp', desc:'A gorgeous hack with a bite: the painterly visuals hide kaizo-grade precision platforming - do not let the pastels fool you. Short, beautiful, and mean.' },
+                { id:'h19', title:'Blooming Blossoms', system:'SM64 Mod', rom:'roms/rom-hacks/Blooming Blossoms.zip', cover:'icons/Blooming Blossoms.webp', desc:'A bright, springtime campaign with consistently pretty worlds and fair difficulty. A great second hack after Star Road.' },
+                { id:'h20', title:'Dadas Modelling Disaster 64', system:'SM64 Mod', rom:'roms/rom-hacks/Dadas Modelling Disaster 64.zip', cover:'icons/Dadas Modelling Disaster 64.webp', desc:'The famous Dada experiment - broken collision, impossible geometry and chaos played straight. A meme hack with an artistic streak and a cult following.' },
+                { id:'h21', title:'Eureka', system:'SM64 Mod', rom:'roms/rom-hacks/Eureka.zip', cover:'icons/Eureka.webp', desc:'A puzzle-first hack where the stars are solved, not just collected - 100 stars of lightbulb moments and clean design.' },
+                { id:'h22', title:'Katze Stuck in the Toilet 64', system:'SM64 Mod', rom:'roms/rom-hacks/Katze Stuck in the Toilet 64.zip', cover:'icons/Katze Stuck in the Toilet 64.webp', desc:'A short joke hack with actual heart (and plumbing) - 40 stars of self-aware absurdity that respects your evening.' },
+                { id:'h23', title:'Mario in the Colorful Lands', system:'SM64 Mod', rom:'roms/rom-hacks/Mario in the Colorful Lands.zip', cover:'icons/Mario in the Colorful Lands.webp', desc:'A vibrant, full-length campaign of color-themed worlds - one of the more underrated full hacks, with a difficulty curve that respects beginners while still landing late-game challenges.' },
+                { id:'h24', title:"Mario's New Comet", system:'SM64 Mod', rom:"roms/rom-hacks/Mario's New Comet.zip", cover:"icons/Mario's New Comet.webp", desc:'A Galaxy-flavored adventure - comet missions and star-chasing energy across a fresh mid-size campaign. Comfortable difficulty and a warm sense of momentum.' },
+                { id:'h25', title:'Omega Mario', system:'SM64 Mod', rom:'roms/rom-hacks/Omega Mario.zip', cover:'icons/Omega Mario.webp', desc:'One of the hardest major hacks ever made - 121 stars of brutal, intricate platforming. Rated 7+/10 difficulty: for veterans only, and a rite of passage for them.' },
+                { id:'h26', title:'Only Up', system:'SM64 Mod', rom:'roms/rom-hacks/Only Up.zip', cover:'icons/Only Up.webp', desc:'The vertical meme as a pure platforming gauntlet - one star, one climb, no saves. You will fall. Everyone falls.' },
+                { id:'h27', title:'Peachs Fury', system:'SM64 Mod', rom:'roms/rom-hacks/Peachs Fury.zip', cover:'icons/Peachs Fury.webp', desc:'A compact Bowser\'s-Fury-style open playground - grab shards, dodge the fury boss, feel the pace of a modern Mario in a 1996 engine.' },
+                { id:'h28', title:'Serene Fusion', system:'SM64 Mod', rom:'roms/rom-hacks/PJSF.zip', cover:'icons/PJSF.webp', desc:'A calm, flowing exploration hack - no death pressure, just collection and atmosphere. Genuinely meditative.' },
+                { id:'h29', title:'Power Star Madness', system:'SM64 Mod', rom:'roms/rom-hacks/Power Star Madness.zip', cover:'icons/Power Star Madness.webp', desc:'187 stars of nonstop content across dense, challenging worlds - one of the biggest hacks on the site by raw scope.' },
+                { id:'h30', title:'PPSH', system:'SM64 Mod', rom:'roms/rom-hacks/PPSH.zip', cover:'icons/PPSH.webp', desc:'A compact, punchy hack with its own identity - short enough to finish in an evening, polished enough to remember.' },
+                { id:'h31', title:'Regular Pasta', system:'SM64 Mod', rom:'roms/rom-hacks/Regular Pasta.zip', cover:'icons/Regular Pasta.webp', desc:'The anti-hack: a deliberately plain, minimalist gag that became a beloved palate cleanser. Under an hour, weirdly moreish.' },
+                { id:'h32', title:'SM64 Decades Later', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Decades Later.zip', cover:'icons/SM64 Decades Later.webp', desc:'A wistful aged-up Mushroom Kingdom where the world moved on without Mario - a mood piece with real melancholy under the platforming.' },
+                { id:'h33', title:'SM64 Last Impact', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Last Impact.zip', cover:'icons/SM64 Last Impact.webp', desc:'Kaze\'s landmark - a full sequel-grade campaign with new physics, moves, bosses and 130 stars. One of the most complete hacks ever made and famously demanding on emulators.' },
+                { id:'h34', title:'SM64 Redux', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Redux.zip', cover:'icons/SM64 Redux.webp', desc:'SM64 remastered: higher-detail geometry, quality-of-life fixes and cleaned-up visuals while keeping the original design 1:1. The best way to replay vanilla.' },
+                { id:'h35', title:'SM64 Sapphire', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Sapphire.zip', cover:'icons/SM64 Sapphire.webp', desc:'A jewel-toned mini-campaign with tight design and a coherent visual identity. Small, but every star is placed with intent.' },
+                { id:'h36', title:'Super Mario 64 Dog Collab', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario 64 Dog Collab.zip', cover:'icons/Super Mario 64 Dog Collab.webp', desc:'The scene\'s collab showcase - many builders, one dog-themed package, 73 stars of varied ideas held together by pure enthusiasm.' },
+                { id:'h37', title:'Super Mario 64 Rogue Chaos Edition', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario 64 Rogue Chaos Edition.zip', cover:'icons/Super Mario 64 Rogue Chaos Edition.webp', desc:'Every session rolls random chaos effects on a 120-star framework - the replayability machine. Expect gravity flips, model swaps and sudden helpful AI.' },
+                { id:'h38', title:'The Patchmakers Workshop', system:'SM64 Mod', rom:'roms/rom-hacks/The Patchmakers Workshop.zip', cover:'icons/The Patchmakers Workshop.webp', desc:'A builder\'s playground of experimental levels and techniques - read it as the scene\'s sketchbook, and enjoy the hits.' },
+                { id:'h39', title:'The Yoshi Garden', system:'SM64 Mod', rom:'roms/rom-hacks/The Yoshi Garden.zip', cover:'icons/The Yoshi Garden.webp', desc:'A serene Yoshi-themed garden world with 132 stars of gentle, generous design. The comfiest hack on the site.' },
+                { id:'h40', title:'Through the Ages', system:'SM64 Mod', rom:'roms/rom-hacks/Through the Ages.zip', cover:'icons/Through the Ages.webp', desc:'A journey through Mario\'s history, era by era - 95 stars of homage levels that know exactly what they\'re referencing.' },
+                { id:'h41', title:'Universal Constellation', system:'SM64 Mod', rom:'roms/rom-hacks/Universal Constellation.zip', cover:'icons/Universal Constellation.webp', desc:'One of the most demanding full campaigns ever built - 410 stars across a galaxy of worlds. For players who want a hack to be a lifestyle.' },
                 /* v13: BPS-patched from the user's own SM64 (US) ROM - real
                    ROM hacking, SHA-verified against romhacking.com */
-                { id:'h42', title:'SM64 The Green Stars', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 The Green Stars.zip', cover:'icons/SM64 The Green Stars.webp', skill:'medium', hours:'~11h', lb:3, stars:130, desc:'The classic 130-star galaxy-aesthetic campaign, refined over a decade of updates - QoL features, tight design, and the friendliest introduction to real hacks after Star Road.' },
-                { id:'h43', title:'Kaizo Mario 64', system:'SM64 Mod', rom:'roms/rom-hacks/Kaizo Mario 64.zip', cover:'icons/Kaizo Mario 64.webp', skill:'extreme', hours:'~6h', lb:2, stars:120, desc:'The granddaddy of kaizo SM64 - the original 2009 trap-filled remix that named a genre. Brutal by design, historically important, and still fun to suffer through.' },
-                { id:'h44', title:'SM64 The Missing Stars', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 The Missing Stars.zip', cover:'icons/SM64 The Missing Stars.webp', skill:'medium', hours:'~3h', lb:2, stars:38, desc:'The beloved early classic by Blurgo - 38 stars of surprisingly polished custom levels, and one of the first hacks to show what the scene could do.' },
-                { id:'h45', title:'Waluigis Taco Stand 64', system:'SM64 Mod', rom:'roms/rom-hacks/Waluigis Taco Stand 64.zip', cover:'icons/Waluigis Taco Stand 64.webp', skill:'medium', hours:'~1h', lb:1, stars:15, desc:'Run a taco stand, serve tacos to N64 characters, uncover something much darker. The famous absurdist classic - short, hilarious, and weirdly complete.' },
-                { id:'h46', title:'Super Mario 74 Extreme Edition', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario 74 Extreme Edition.zip', cover:'icons/Super Mario 74 Extreme Edition.webp', skill:'extreme', hours:'~16h', lb:4, stars:157, desc:'SM74\'s brutal sibling - the precision turned up to the edge of kaizo across 157 stars. Play it after SM74 has earned your respect (and muscle memory).' },
-                { id:'h47', title:'SM64 Ztar Attack Rebooted', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Ztar Attack Rebooted.zip', cover:'icons/SM64 Ztar Attack Rebooted.webp', skill:'hard', hours:'~14h', lb:3, stars:170, desc:'A reboot of the Ztar Attack duology - linear, story-driven and gorgeous, with the series\' signature edge. 170 stars.' },
-                { id:'h48', title:'Star Revenge 1.5', system:'SM64 Mod', rom:'roms/rom-hacks/Star Revenge 1.5.zip', cover:'icons/Star Revenge 1.5.webp', skill:'medium', hours:'~10h', lb:3, stars:125, desc:'The modern remaster of Star Revenge 1 - the definitive way to play the start of the longest-running hack series in SM64 history.' },
-                { id:'h49', title:'Return to Yoshi\'s Island', system:'SM64 Mod', rom:'roms/rom-hacks/Return to Yoshi\'s Island.zip', cover:'icons/Return to Yoshi\'s Island.webp', skill:'medium', hours:'~1h', lb:1, stars:7, desc:'The highest-rated SM64 hack on romhacking.com right now, and it earns it - a gorgeous, compact reimagining of Yoshi\'s Island inside the SM64 engine. Short, but every minute is polished. A perfect palette cleanser.' },
-                { id:'h50', title:'SM64 Liminal Dream', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Liminal Dream.zip', cover:'icons/SM64 Liminal Dream.webp', skill:'medium', hours:'~10h', lb:3, stars:107, desc:'A liminal-space fever dream built on the \'personalized copies\' mythos - the preview build alone carries 107 stars of eerie, atmospheric level design. One of the most distinctive vibes in the scene.' },
-                { id:'h51', title:'Peach\'s Other Castle', system:'SM64 Mod', rom:'roms/rom-hacks/Peach\'s Other Castle.zip', cover:'icons/Peach\'s Other Castle.webp', skill:'hard', hours:'~18h', lb:4, stars:216, desc:'A spiritual successor to Warped Worlds: a maze-like castle where every vanilla level is remixed with new mechanics and secrets. 216 stars. Demands genuine exploration - a top-3 rated hack for a reason.' },
-                { id:'h52', title:'Mario Adventure 2', system:'SM64 Mod', rom:'roms/rom-hacks/Mario Adventure 2.zip', cover:'icons/Mario Adventure 2.webp', skill:'medium', hours:'~15h', lb:4, stars:1000, desc:'Sonic Adventure 2\'s stages rebuilt inside SM64, fully console-compatible and tuned for speed. A wild crossover executed with real craft and an absurd 1000 stars of content.' },
-                { id:'h53', title:'Super Mario Star Scatter', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario Star Scatter.zip', cover:'icons/Super Mario Star Scatter.webp', skill:'medium', hours:'~11h', lb:3, stars:120, desc:'A first major hack that doesn\'t feel like one: 120 stars scattered across all-new overworlds with a warm, classic feel. Approachable and consistently charming.' },
-                { id:'h54', title:'Star Revenge 3.5: Vacation of Cursed Dreams', system:'SM64 Mod', rom:'roms/rom-hacks/Star Revenge 3.5: Vacation of Cursed Dreams.zip', cover:'icons/Star Revenge 3.5: Vacation of Cursed Dreams.webp', skill:'hard', hours:'~12h', lb:3, stars:133, desc:'The definitive modern remake of Star Revenge 3 - eight reimagined main courses plus fully new side courses, with a bonus star hidden in every level. The Star Revenge series at its best.' },
-                { id:'h55', title:'WadoVice64', system:'SM64 Mod', rom:'roms/rom-hacks/WadoVice64.zip', cover:'icons/WadoVice64.webp', skill:'medium', hours:'~2h', lb:1, stars:25, desc:'A Vice City-soaked 80s fever dream in one dense level, with a ranking system and timer built for speedrunning. 25 stars of neon and synth. Short and stylish.' },
-                { id:'h56', title:'DimensiOne', system:'SM64 Mod', rom:'roms/rom-hacks/DimensiOne.zip', cover:'icons/DimensiOne.webp', skill:'medium', hours:'~2h', lb:1, stars:20, desc:'The Mario Jams \'ONE\' competition winner - every challenge is built around the number one. One coin, one goomba, one star at a time. Clever, tight, frequently genius.' },
-                { id:'h57', title:'Super Mario 64 Y-Scaled', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario 64 Y-Scaled.zip', cover:'icons/Super Mario 64 Y-Scaled.webp', skill:'medium', hours:'~8h', lb:3, stars:120, desc:'A concept hack that squashes, stretches and inverts the vanilla courses on the Y-axis - collecting stars at 0.1x or -1x scale turns SM64 into a genuinely strange puzzle. Brilliant, brainy fun.' },
-                { id:'h58', title:'Mario and the Missing Burgers', system:'SM64 Mod', rom:'roms/rom-hacks/Mario and the Missing Burgers.zip', cover:'icons/Mario and the Missing Burgers.webp', skill:'hard', hours:'~1h', lb:1, stars:5, desc:'Five food-themed levels, one stolen meal, zero chill. 9.2-rated and hilarious - the rare joke hack with genuinely good level design.' },
-                { id:'h59', title:'Golden Sun 64', system:'SM64 Mod', rom:'roms/rom-hacks/Golden Sun 64.zip', cover:'icons/Golden Sun 64.webp', skill:'medium', hours:'~1h', lb:1, stars:4, desc:'An RPG-platformer hybrid: solve puzzles and battle up King Bob-omb\'s tower with Golden Sun flavor. Made for a media competition and punches far above its size.' },
-                { id:'h60', title:'Realm of Dimensions', system:'SM64 Mod', rom:'roms/rom-hacks/Realm of Dimensions.zip', cover:'icons/Realm of Dimensions.webp', skill:'extreme', hours:'~1h', lb:1, stars:5, desc:'A short, sharp kaizo challenge cut from a major hack - five stars of precision that respect your time and then punish your fingers.' },
-                { id:'h61', title:'Mario Adventure 35', system:'SM64 Mod', rom:'roms/rom-hacks/Mario Adventure 35.zip', cover:'icons/Mario Adventure 35.webp', skill:'medium', hours:'~1h', lb:1, stars:4, desc:'Kart racing courses rebuilt to be played in the SM64 engine - win every race on foot. A delightfully weird offspring of Mario Adventure 2 development.' },
-                { id:'h62', title:'Super Mario Galaxy 2.4: Super Edition X', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario Galaxy 2.4: Super Edition X.zip', cover:'icons/Super Mario Galaxy 2.4: Super Edition X.webp', skill:'medium', hours:'~2h', lb:1, stars:3, desc:'The infamous \'comet in a coma\' meme hack: an unflinchingly kaizo SMG2 demake energy in 3 short, brutal, weirdly beautiful stars. A rite of passage.' },
-                { id:'h63', title:'Interdimensional Slider 64', system:'SM64 Mod', rom:'roms/rom-hacks/Interdimensional Slider 64.zip', cover:'icons/Interdimensional Slider 64.webp', skill:'medium', hours:'~2h', lb:1, stars:5, desc:'A 2024 Slide Competition entry that turned into a full mind-bending slide dimension - creative momentum puzzles that go places vanilla slides never dared.' },
-                { id:'h64', title:'Super Mario and the Cursed Castles', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario and the Cursed Castles.zip', cover:'icons/Super Mario and the Cursed Castles.webp', skill:'medium', hours:'~11h', lb:3, stars:121, desc:'King Boo curses the kingdom and the atmosphere leans properly spooky - one of the most-downloaded story hacks of its year, with 121 stars and strong level variety.' },
-                { id:'h65', title:'Dimensional Magic Island', system:'SM64 Mod', rom:'roms/rom-hacks/Dimensional Magic Island.zip', cover:'icons/Dimensional Magic Island.webp', skill:'medium', hours:'~2h', lb:1, stars:21, desc:'A remote island adventure with its own identity - 21 stars of confident, colorful level design that plays like a mini vacation campaign.' },
-                { id:'h66', title:'Stars of Chaos 64', system:'SM64 Mod', rom:'roms/rom-hacks/Stars of Chaos 64.zip', cover:'icons/Stars of Chaos 64.webp', skill:'medium', hours:'~2h', lb:1, stars:7, desc:'A whimsical tour of Blue Shroom Valley - a demo that reads like a promise of great things. Easy-going and pretty.' },
-                { id:'h67', title:'Music Dream Nightmare', system:'SM64 Mod', rom:'roms/rom-hacks/Music Dream Nightmare.zip', cover:'icons/Music Dream Nightmare.webp', skill:'medium', hours:'~1h', lb:1, stars:2, desc:'Save the musicians from a nightmare, with a fully produced original soundtrack (on Bandcamp!) that carries the whole mood. A musician\'s hack.' },
-                { id:'h68', title:'SM64 Beyond The Castle Walls', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Beyond The Castle Walls.zip', cover:'icons/SM64 Beyond The Castle Walls.webp', skill:'medium', hours:'~4h', lb:2, stars:26, desc:'What started as a joke hack became a real one: 26 stars of clean, confident level design around and beyond the castle. Small scope, high execution.' },
-                { id:'h69', title:'Lost Fortress', system:'SM64 Mod', rom:'roms/rom-hacks/Lost Fortress.zip', cover:'icons/Lost Fortress.webp', skill:'medium', hours:'~12h', lb:3, stars:143, desc:'Bowser seizes an abandoned fortress far from the kingdom - a moody, cohesive 143-star campaign with some of the better custom level geometry in the scene.' },
-                { id:'h70', title:'Waluigi 74', system:'SM64 Mod', rom:'roms/rom-hacks/Waluigi 74.zip', cover:'icons/Waluigi 74.webp', skill:'hard', hours:'~15h', lb:4, stars:151, desc:'Super Mario 74 with Waluigi\'s model, sounds and swagger swapped in. All of SM74\'s famous precision, now with extra wah. (SM74 mastery recommended first.)' },
-                { id:'h71', title:'Journey through the Music Hills', system:'SM64 Mod', rom:'roms/rom-hacks/Journey through the Music Hills.zip', cover:'icons/Journey through the Music Hills.webp', skill:'medium', hours:'~1h', lb:1, stars:4, desc:'Built for the romhacking.com music competition: a gentle, melodic hillside with inhabitants to rescue. Four stars of good vibes.' },
-                { id:'h72', title:'Non-Stop Shotgun Mario 64', system:'SM64 Mod', rom:'roms/rom-hacks/Non-Stop Shotgun Mario 64.zip', cover:'icons/Non-Stop Shotgun Mario 64.webp', skill:'medium', hours:'~11h', lb:3, stars:120, desc:'Dorriel\'s shotgun hack with the brakes cut: no getting kicked out after stars - clear every stage in one run. 120 stars of pure momentum.' },
-                { id:'h73', title:'Ztar Attack 2: A Blast to the Past', system:'SM64 Mod', rom:'roms/rom-hacks/Ztar Attack 2: A Blast to the Past.zip', cover:'icons/Ztar Attack 2: A Blast to the Past.webp', skill:'hard', hours:'~8h', lb:3, stars:90, desc:'A linear, story-driven hack - collect the Time Stars to reseal the Ztars. Linear structure means tight pacing and escalating set pieces. 90 stars.' },
-                { id:'h74', title:'Sonic Mushroom Blast', system:'SM64 Mod', rom:'roms/rom-hacks/Sonic Mushroom Blast.zip', cover:'icons/Sonic Mushroom Blast.webp', skill:'hard', hours:'~11h', lb:3, stars:123, desc:'Sonic moveset in SM64 with a full 123-star campaign - spin dashes, momentum physics, the works. The newest and most complete build of the SAGE hit.' },
-                { id:'h75', title:'Mario Souls: Bowser Festival', system:'SM64 Mod', rom:'roms/rom-hacks/Mario Souls: Bowser Festival.zip', cover:'icons/Mario Souls: Bowser Festival.webp', skill:'medium', hours:'~1h', lb:1, desc:'Elden Ring x SM64: hold the line against the Toadscourge with stamina-driven combat. A short, loud concept piece with surprising depth.' },
-                { id:'h76', title:'Shining Stars 4: Another Dimensional Incident', system:'SM64 Mod', rom:'roms/rom-hacks/Shining Stars 4: Another Dimensional Incident.zip', cover:'icons/Shining Stars 4: Another Dimensional Incident.webp', skill:'extreme', hours:'~10h', lb:3, stars:72, desc:'The finale of the Shining Stars series and its hardest entry - not quite kaizo, but it will test you. 72 stars of escalating challenge with a killer OST.' },
-                { id:'h77', title:'SM64: Surge of Stardust', system:'SM64 Mod', rom:'roms/rom-hacks/SM64: Surge of Stardust.zip', cover:'icons/SM64: Surge of Stardust.webp', skill:'extreme', hours:'~12h', lb:3, stars:131, desc:'A kaizo-flavored take on Surge of Starlight: 131 stars of old-school difficulty with noticeably improved visuals and hint systems. For players who want SM64 to bite back.' },
-                { id:'h78', title:'Super Mario\'s Jammin\' Journey 64', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario\'s Jammin\' Journey 64.zip', cover:'icons/Super Mario\'s Jammin\' Journey 64.webp', skill:'medium', hours:'~7h', lb:2, stars:70, desc:'A bright, musical adventure with the princess missing again - 70 stars of friendly, well-paced levels. Great for players coming off vanilla SM64.' },
-                { id:'h79', title:'Dice Fortress Redone', system:'SM64 Mod', rom:'roms/rom-hacks/Dice Fortress Redone.zip', cover:'icons/Dice Fortress Redone.webp', skill:'medium', hours:'~1h', lb:1, stars:8, desc:'A modern remake of SM74\'s opening course - 8 stars showing exactly how far level-building craft has come. A perfect first taste of the SM74 lineage.' },
-                { id:'h80', title:'SM64 Hint Art Edition', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Hint Art Edition.zip', cover:'icons/SM64 Hint Art Edition.webp', skill:'hard', hours:'~10h', lb:3, stars:60, desc:'60 stars placed by Odyssey-style hint art images, submitted by SimpleFlips\' viewers. A puzzle-explorer\'s dream - you decode the picture, then you find the spot.' },
-                { id:'h81', title:'Bowser\'s Dank Rave Infinity', system:'SM64 Mod', rom:'roms/rom-hacks/Bowser\'s Dank Rave Infinity.zip', cover:'icons/Bowser\'s Dank Rave Infinity.webp', skill:'medium', hours:'~2h', lb:1, stars:12, desc:'The finale of the Dank Rave trilogy - stop the illuminati and let Bowser finally party. Absurdist, meme-dense, and weirdly heartfelt.' },
-                { id:'h82', title:'Toad-Mageddon', system:'SM64 Mod', rom:'roms/rom-hacks/Toad-Mageddon.zip', cover:'icons/Toad-Mageddon.webp', skill:'hard', hours:'~11h', lb:3, stars:120, desc:'Every texture in SM64 replaced with Toad. Every. Single. One. Famously the base Kaze used to build the Releasio series. Unhinged, playable, iconic.' },
-                { id:'h83', title:'Play as Waluigi in Super Mario 64', system:'SM64 Mod', rom:'roms/rom-hacks/Play as Waluigi in Super Mario 64.zip', cover:'icons/Play as Waluigi in Super Mario 64.webp', skill:'hard', hours:'~12h', lb:3, stars:120, desc:'The complete Waluigi conversion: custom model, sounds, and tweaked jump physics across the full 120-star vanilla game. Simple premise, executed thoroughly.' },
-                { id:'h84', title:'Green Chaos', system:'SM64 Mod', rom:'roms/rom-hacks/Green Chaos.zip', cover:'icons/Green Chaos.webp', skill:'extreme', hours:'~1h', lb:1, stars:7, desc:'Mr. L, Shadow teaching you a new moveset, Luigi Emeralds - a chaos hack that commits completely to the bit. Rated difficulty 8/10: it\'s called Chaos for a reason.' },
-                { id:'h85', title:'Skycastle 64', system:'SM64 Mod', rom:'roms/rom-hacks/Skycastle 64.zip', cover:'icons/Skycastle 64.webp', skill:'extreme', hours:'~1h', lb:1, stars:10, desc:'Investigate the fall of a sky civilization in a compact kaizo mystery with real Dark Souls-ish lore energy. Genuinely atmospheric for 10 stars.' },
-                { id:'h86', title:'Throwback Galaxy 64', system:'SM64 Mod', rom:'roms/rom-hacks/Throwback Galaxy 64.zip', cover:'icons/Throwback Galaxy 64.webp', skill:'hard', hours:'~1h', lb:1, stars:4, desc:'A loving Super Mario Galaxy 2 demake - comet launches, launch stars and galaxy setpieces rebuilt in the SM64 engine. One of the most-downloaded concept hacks of its year.' }
-            ],
-            /* v13: Dreamcast (Flycast, HLE BIOS). These are complete,
-               freely-licensed homebrew titles shipped with permission of
-               their MIT-licensed releases. */
-            'dreamcast': [
-                { id:'d1', title:'Chroma Circuit', system:'Dreamcast', rom:'dc-roms/Chroma Circuit.cdi', cover:'icons/Chroma Circuit.webp', skill:'easy', hours:'<1h', lb:1, desc:'A nine-act color-matching puzzle demo written almost entirely in SH-4 assembly, with raw PowerVR2 graphics and AICA synth music - a technical showcase from one of the scene\'s most prolific homebrew devs. MIT-licensed, straight from the developer\'s own releases.' },
-                { id:'d2', title:'Gravity Wave', system:'Dreamcast', rom:'dc-roms/Gravity Wave.cdi', cover:'icons/Gravity Wave.webp', skill:'easy', hours:'~2h', lb:1, desc:'An infinite 3D arcade flight game - four biomes, procedural terrain, enemy formations, guardians, upgrades and a fully synthesized soundtrack. A complete, polished homebrew game.' },
-                { id:'d3', title:'Ridgeline', system:'Dreamcast', rom:'dc-roms/Ridgeline.cdi', cover:'icons/Ridgeline.webp', skill:'easy', hours:'~3h', lb:2, desc:'Pick one of eight 4x4s, choose your drivetrain, and climb - an off-road exploration game you can also play online with friends. One of the most ambitious modern Dreamcast homebrew projects.' },
-                { id:'d4', title:'Totally Bazaar', system:'Dreamcast', rom:'dc-roms/Totally Bazaar.cdi', cover:'icons/Totally Bazaar.webp', skill:'easy', hours:'~2h', lb:1, desc:'A traditional market trading card game for 2-4 players - hot-seat or against CPU merchants, with 3D-rendered goods and animated cards. A genuinely novel genre on the Dreamcast.' },
-                { id:'d5', title:'PICO-8 Dreamcast', system:'Dreamcast', rom:'dc-roms/PICO-8 Dreamcast.cdi', cover:'icons/PICO-8 Dreamcast.webp', skill:'medium', hours:'varies', lb:1, desc:'A native FAKE-8 port: a whole fantasy-console library with sound and controller support, browsable from a cartridge picker on your Dreamcast. Dozens of tiny games in one download.' }
-            ]
+                { id:'h42', title:'SM64 The Green Stars', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 The Green Stars.zip', cover:'icons/SM64 The Green Stars.webp', desc:'The classic 130-star galaxy-aesthetic campaign, refined over a decade of updates - QoL features, tight design, and the friendliest introduction to real hacks after Star Road.' },
+                { id:'h43', title:'Kaizo Mario 64', system:'SM64 Mod', rom:'roms/rom-hacks/Kaizo Mario 64.zip', cover:'icons/Kaizo Mario 64.webp', desc:'The granddaddy of kaizo SM64 - the original 2009 trap-filled remix that named a genre. Brutal by design, historically important, and still fun to suffer through.' },
+                { id:'h44', title:'SM64 The Missing Stars', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 The Missing Stars.zip', cover:'icons/SM64 The Missing Stars.webp', desc:'The beloved early classic by Blurgo - 38 stars of surprisingly polished custom levels, and one of the first hacks to show what the scene could do.' },
+                { id:'h45', title:'Waluigis Taco Stand 64', system:'SM64 Mod', rom:'roms/rom-hacks/Waluigis Taco Stand 64.zip', cover:'icons/Waluigis Taco Stand 64.webp', desc:'Run a taco stand, serve tacos to N64 characters, uncover something much darker. The famous absurdist classic - short, hilarious, and weirdly complete.' },
+                { id:'h46', title:'Super Mario 74 Extreme Edition', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario 74 Extreme Edition.zip', cover:'icons/Super Mario 74 Extreme Edition.webp', desc:'SM74\'s brutal sibling - the precision turned up to the edge of kaizo across 157 stars. Play it after SM74 has earned your respect (and muscle memory).' },
+                { id:'h47', title:'SM64 Ztar Attack Rebooted', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Ztar Attack Rebooted.zip', cover:'icons/SM64 Ztar Attack Rebooted.webp', desc:'A reboot of the Ztar Attack duology - linear, story-driven and gorgeous, with the series\' signature edge. 170 stars.' },
+                { id:'h48', title:'Star Revenge 1.5', system:'SM64 Mod', rom:'roms/rom-hacks/Star Revenge 1.5.zip', cover:'icons/Star Revenge 1.5.webp', desc:'The modern remaster of Star Revenge 1 - the definitive way to play the start of the longest-running hack series in SM64 history.' },
+                { id:'h49', title:'Return to Yoshi\'s Island', system:'SM64 Mod', rom:'roms/rom-hacks/Return to Yoshi\'s Island.zip', cover:'icons/Return to Yoshi\'s Island.webp', desc:'The highest-rated SM64 hack on romhacking.com right now, and it earns it - a gorgeous, compact reimagining of Yoshi\'s Island inside the SM64 engine. Short, but every minute is polished. A perfect palette cleanser.' },
+                { id:'h50', title:'SM64 Liminal Dream', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Liminal Dream.zip', cover:'icons/SM64 Liminal Dream.webp', desc:'A liminal-space fever dream built on the \'personalized copies\' mythos - the preview build alone carries 107 stars of eerie, atmospheric level design. One of the most distinctive vibes in the scene.' },
+                { id:'h51', title:'Peach\'s Other Castle', system:'SM64 Mod', rom:'roms/rom-hacks/Peach\'s Other Castle.zip', cover:'icons/Peach\'s Other Castle.webp', desc:'A spiritual successor to Warped Worlds: a maze-like castle where every vanilla level is remixed with new mechanics and secrets. 216 stars. Demands genuine exploration - a top-3 rated hack for a reason.' },
+                { id:'h52', title:'Mario Adventure 2', system:'SM64 Mod', rom:'roms/rom-hacks/Mario Adventure 2.zip', cover:'icons/Mario Adventure 2.webp', desc:'Sonic Adventure 2\'s stages rebuilt inside SM64, fully console-compatible and tuned for speed. A wild crossover executed with real craft and an absurd 1000 stars of content.' },
+                { id:'h53', title:'Super Mario Star Scatter', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario Star Scatter.zip', cover:'icons/Super Mario Star Scatter.webp', desc:'A first major hack that doesn\'t feel like one: 120 stars scattered across all-new overworlds with a warm, classic feel. Approachable and consistently charming.' },
+                { id:'h54', title:'Star Revenge 3.5: Vacation of Cursed Dreams', system:'SM64 Mod', rom:'roms/rom-hacks/Star Revenge 3.5: Vacation of Cursed Dreams.zip', cover:'icons/Star Revenge 3.5: Vacation of Cursed Dreams.webp', desc:'The definitive modern remake of Star Revenge 3 - eight reimagined main courses plus fully new side courses, with a bonus star hidden in every level. The Star Revenge series at its best.' },
+                { id:'h55', title:'WadoVice64', system:'SM64 Mod', rom:'roms/rom-hacks/WadoVice64.zip', cover:'icons/WadoVice64.webp', desc:'A Vice City-soaked 80s fever dream in one dense level, with a ranking system and timer built for speedrunning. 25 stars of neon and synth. Short and stylish.' },
+                { id:'h56', title:'DimensiOne', system:'SM64 Mod', rom:'roms/rom-hacks/DimensiOne.zip', cover:'icons/DimensiOne.webp', desc:'The Mario Jams \'ONE\' competition winner - every challenge is built around the number one. One coin, one goomba, one star at a time. Clever, tight, frequently genius.' },
+                { id:'h57', title:'Super Mario 64 Y-Scaled', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario 64 Y-Scaled.zip', cover:'icons/Super Mario 64 Y-Scaled.webp', desc:'A concept hack that squashes, stretches and inverts the vanilla courses on the Y-axis - collecting stars at 0.1x or -1x scale turns SM64 into a genuinely strange puzzle. Brilliant, brainy fun.' },
+                { id:'h58', title:'Mario and the Missing Burgers', system:'SM64 Mod', rom:'roms/rom-hacks/Mario and the Missing Burgers.zip', cover:'icons/Mario and the Missing Burgers.webp', desc:'Five food-themed levels, one stolen meal, zero chill. 9.2-rated and hilarious - the rare joke hack with genuinely good level design.' },
+                { id:'h59', title:'Golden Sun 64', system:'SM64 Mod', rom:'roms/rom-hacks/Golden Sun 64.zip', cover:'icons/Golden Sun 64.webp', desc:'An RPG-platformer hybrid: solve puzzles and battle up King Bob-omb\'s tower with Golden Sun flavor. Made for a media competition and punches far above its size.' },
+                { id:'h60', title:'Realm of Dimensions', system:'SM64 Mod', rom:'roms/rom-hacks/Realm of Dimensions.zip', cover:'icons/Realm of Dimensions.webp', desc:'A short, sharp kaizo challenge cut from a major hack - five stars of precision that respect your time and then punish your fingers.' },
+                { id:'h61', title:'Mario Adventure 35', system:'SM64 Mod', rom:'roms/rom-hacks/Mario Adventure 35.zip', cover:'icons/Mario Adventure 35.webp', desc:'Kart racing courses rebuilt to be played in the SM64 engine - win every race on foot. A delightfully weird offspring of Mario Adventure 2 development.' },
+                { id:'h62', title:'Super Mario Galaxy 2.4: Super Edition X', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario Galaxy 2.4: Super Edition X.zip', cover:'icons/Super Mario Galaxy 2.4: Super Edition X.webp', desc:'The infamous \'comet in a coma\' meme hack: an unflinchingly kaizo SMG2 demake energy in 3 short, brutal, weirdly beautiful stars. A rite of passage.' },
+                { id:'h63', title:'Interdimensional Slider 64', system:'SM64 Mod', rom:'roms/rom-hacks/Interdimensional Slider 64.zip', cover:'icons/Interdimensional Slider 64.webp', desc:'A 2024 Slide Competition entry that turned into a full mind-bending slide dimension - creative momentum puzzles that go places vanilla slides never dared.' },
+                { id:'h64', title:'Super Mario and the Cursed Castles', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario and the Cursed Castles.zip', cover:'icons/Super Mario and the Cursed Castles.webp', desc:'King Boo curses the kingdom and the atmosphere leans properly spooky - one of the most-downloaded story hacks of its year, with 121 stars and strong level variety.' },
+                { id:'h65', title:'Dimensional Magic Island', system:'SM64 Mod', rom:'roms/rom-hacks/Dimensional Magic Island.zip', cover:'icons/Dimensional Magic Island.webp', desc:'A remote island adventure with its own identity - 21 stars of confident, colorful level design that plays like a mini vacation campaign.' },
+                { id:'h66', title:'Stars of Chaos 64', system:'SM64 Mod', rom:'roms/rom-hacks/Stars of Chaos 64.zip', cover:'icons/Stars of Chaos 64.webp', desc:'A whimsical tour of Blue Shroom Valley - a demo that reads like a promise of great things. Easy-going and pretty.' },
+                { id:'h67', title:'Music Dream Nightmare', system:'SM64 Mod', rom:'roms/rom-hacks/Music Dream Nightmare.zip', cover:'icons/Music Dream Nightmare.webp', desc:'Save the musicians from a nightmare, with a fully produced original soundtrack (on Bandcamp!) that carries the whole mood. A musician\'s hack.' },
+                { id:'h68', title:'SM64 Beyond The Castle Walls', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Beyond The Castle Walls.zip', cover:'icons/SM64 Beyond The Castle Walls.webp', desc:'What started as a joke hack became a real one: 26 stars of clean, confident level design around and beyond the castle. Small scope, high execution.' },
+                { id:'h69', title:'Lost Fortress', system:'SM64 Mod', rom:'roms/rom-hacks/Lost Fortress.zip', cover:'icons/Lost Fortress.webp', desc:'Bowser seizes an abandoned fortress far from the kingdom - a moody, cohesive 143-star campaign with some of the better custom level geometry in the scene.' },
+                { id:'h70', title:'Waluigi 74', system:'SM64 Mod', rom:'roms/rom-hacks/Waluigi 74.zip', cover:'icons/Waluigi 74.webp', desc:'Super Mario 74 with Waluigi\'s model, sounds and swagger swapped in. All of SM74\'s famous precision, now with extra wah. (SM74 mastery recommended first.)' },
+                { id:'h71', title:'Journey through the Music Hills', system:'SM64 Mod', rom:'roms/rom-hacks/Journey through the Music Hills.zip', cover:'icons/Journey through the Music Hills.webp', desc:'Built for the romhacking.com music competition: a gentle, melodic hillside with inhabitants to rescue. Four stars of good vibes.' },
+                { id:'h72', title:'Non-Stop Shotgun Mario 64', system:'SM64 Mod', rom:'roms/rom-hacks/Non-Stop Shotgun Mario 64.zip', cover:'icons/Non-Stop Shotgun Mario 64.webp', desc:'Dorriel\'s shotgun hack with the brakes cut: no getting kicked out after stars - clear every stage in one run. 120 stars of pure momentum.' },
+                { id:'h73', title:'Ztar Attack 2: A Blast to the Past', system:'SM64 Mod', rom:'roms/rom-hacks/Ztar Attack 2: A Blast to the Past.zip', cover:'icons/Ztar Attack 2: A Blast to the Past.webp', desc:'A linear, story-driven hack - collect the Time Stars to reseal the Ztars. Linear structure means tight pacing and escalating set pieces. 90 stars.' },
+                { id:'h74', title:'Sonic Mushroom Blast', system:'SM64 Mod', rom:'roms/rom-hacks/Sonic Mushroom Blast.zip', cover:'icons/Sonic Mushroom Blast.webp', desc:'Sonic moveset in SM64 with a full 123-star campaign - spin dashes, momentum physics, the works. The newest and most complete build of the SAGE hit.' },
+                { id:'h75', title:'Mario Souls: Bowser Festival', system:'SM64 Mod', rom:'roms/rom-hacks/Mario Souls: Bowser Festival.zip', cover:'icons/Mario Souls: Bowser Festival.webp', desc:'Elden Ring x SM64: hold the line against the Toadscourge with stamina-driven combat. A short, loud concept piece with surprising depth.' },
+                { id:'h76', title:'Shining Stars 4: Another Dimensional Incident', system:'SM64 Mod', rom:'roms/rom-hacks/Shining Stars 4: Another Dimensional Incident.zip', cover:'icons/Shining Stars 4: Another Dimensional Incident.webp', desc:'The finale of the Shining Stars series and its hardest entry - not quite kaizo, but it will test you. 72 stars of escalating challenge with a killer OST.' },
+                { id:'h77', title:'SM64: Surge of Stardust', system:'SM64 Mod', rom:'roms/rom-hacks/SM64: Surge of Stardust.zip', cover:'icons/SM64: Surge of Stardust.webp', desc:'A kaizo-flavored take on Surge of Starlight: 131 stars of old-school difficulty with noticeably improved visuals and hint systems. For players who want SM64 to bite back.' },
+                { id:'h78', title:'Super Mario\'s Jammin\' Journey 64', system:'SM64 Mod', rom:'roms/rom-hacks/Super Mario\'s Jammin\' Journey 64.zip', cover:'icons/Super Mario\'s Jammin\' Journey 64.webp', desc:'A bright, musical adventure with the princess missing again - 70 stars of friendly, well-paced levels. Great for players coming off vanilla SM64.' },
+                { id:'h79', title:'Dice Fortress Redone', system:'SM64 Mod', rom:'roms/rom-hacks/Dice Fortress Redone.zip', cover:'icons/Dice Fortress Redone.webp', desc:'A modern remake of SM74\'s opening course - 8 stars showing exactly how far level-building craft has come. A perfect first taste of the SM74 lineage.' },
+                { id:'h80', title:'SM64 Hint Art Edition', system:'SM64 Mod', rom:'roms/rom-hacks/SM64 Hint Art Edition.zip', cover:'icons/SM64 Hint Art Edition.webp', desc:'60 stars placed by Odyssey-style hint art images, submitted by SimpleFlips\' viewers. A puzzle-explorer\'s dream - you decode the picture, then you find the spot.' },
+                { id:'h81', title:'Bowser\'s Dank Rave Infinity', system:'SM64 Mod', rom:'roms/rom-hacks/Bowser\'s Dank Rave Infinity.zip', cover:'icons/Bowser\'s Dank Rave Infinity.webp', desc:'The finale of the Dank Rave trilogy - stop the illuminati and let Bowser finally party. Absurdist, meme-dense, and weirdly heartfelt.' },
+                { id:'h82', title:'Toad-Mageddon', system:'SM64 Mod', rom:'roms/rom-hacks/Toad-Mageddon.zip', cover:'icons/Toad-Mageddon.webp', desc:'Every texture in SM64 replaced with Toad. Every. Single. One. Famously the base Kaze used to build the Releasio series. Unhinged, playable, iconic.' },
+                { id:'h83', title:'Play as Waluigi in Super Mario 64', system:'SM64 Mod', rom:'roms/rom-hacks/Play as Waluigi in Super Mario 64.zip', cover:'icons/Play as Waluigi in Super Mario 64.webp', desc:'The complete Waluigi conversion: custom model, sounds, and tweaked jump physics across the full 120-star vanilla game. Simple premise, executed thoroughly.' },
+                { id:'h84', title:'Green Chaos', system:'SM64 Mod', rom:'roms/rom-hacks/Green Chaos.zip', cover:'icons/Green Chaos.webp', desc:'Mr. L, Shadow teaching you a new moveset, Luigi Emeralds - a chaos hack that commits completely to the bit. Rated difficulty 8/10: it\'s called Chaos for a reason.' },
+                { id:'h85', title:'Skycastle 64', system:'SM64 Mod', rom:'roms/rom-hacks/Skycastle 64.zip', cover:'icons/Skycastle 64.webp', desc:'Investigate the fall of a sky civilization in a compact kaizo mystery with real Dark Souls-ish lore energy. Genuinely atmospheric for 10 stars.' },
+                { id:'h86', title:'Throwback Galaxy 64', system:'SM64 Mod', rom:'roms/rom-hacks/Throwback Galaxy 64.zip', cover:'icons/Throwback Galaxy 64.webp', desc:'A loving Super Mario Galaxy 2 demake - comet launches, launch stars and galaxy setpieces rebuilt in the SM64 engine. One of the most-downloaded concept hacks of its year.' }
+,
+                { id:'h87', title:'Mario vs. Wario Ware', system:'SM64 Mod', rom:'roms/patches/Mario-vs.-Wario-Ware.bps', cover:'icons/Mario vs. Wario Ware.webp', desc:"The highest-rated hack on the site's new batch, and it earns it: WarioWare microgames played out in the SM64 engine, made by Team Cornersoft. Survive the escalating bonanza with a proper competitive scoring loop - a genuinely new game, not just new levels." },
+                { id:'h88', title:'SM64 Royal Legacy Definitive Edition', system:'SM64 Mod', rom:'roms/patches/sm64-royal-legacy-definitive-edition.bps', cover:'icons/SM64 Royal Legacy Definitive Edition.webp', desc:'For SM64 Sapphire fans: a traditional 30-star platformer across 4 original worlds plus a hub and Bowser fight, tuned for players who have mastered vanilla. The Definitive Edition is the polished, complete take - the highest-rated full campaign of its year.' },
+                { id:'h89', title:"Mario's Vacation Course", system:'SM64 Mod', rom:'roms/patches/marios-vacation-course.bps', cover:"icons/Mario's Vacation Course.webp", desc:"A Bowser's-Fury-inspired open-world 30-star beach vacation that took 1st place in scuttlebug_raiser's hacking competition. Console compatible, constantly surprising, and generous with mechanics - the best 'small open world' take in the scene." },
+                { id:'h90', title:"Kamek's Volcano", system:'SM64 Mod', rom:'roms/patches/kamek-s-volcano.bps', cover:"icons/Kamek's Volcano.webp", desc:'A linear action hack: infiltrate the volcano and stop whatever Kamek is scheming, through three tightly-designed troll-flavored courses with a proper custom boss. First hack from its author, but it reads like veteran work - rated 9.4 for a reason.' },
+                { id:'h91', title:'Multiplayer 64 Splitscreen Multiplayer', system:'SM64 Mod', rom:'roms/patches/multiplayer-64-splitscreen-multiplayer.bps', cover:'icons/Multiplayer 64 Splitscreen Multiplayer.webp', desc:'Super Mario 64 with splitscreen couch co-op - Mario and Luigi, same screen, working together through the full 120-star game. A decomp-built technical marvel and one of the most-downloaded hacks on romhacking.com.' },
+                { id:'h92', title:'SM64 Green Stars Remake Demo', system:'SM64 Mod', rom:'roms/patches/sm64-green-stars-remake-demo.bps', cover:'icons/SM64 Green Stars Remake Demo.webp', desc:'The beloved Green Stars 64 remade from the ground up - a 27-star demo covering three courses and two side levels, rebuilt with modern tools and full compatibility. The full 130-star version is one of the most anticipated hacks in the scene.' },
+                { id:'h93', title:'Escape the Tower', system:'SM64 Mod', rom:'roms/patches/escape-the-tower.bps', cover:'icons/Escape the Tower.webp', desc:'An escape-room hack: solve the tower, room by room, instead of platforming your way out. The closest thing to Myst inside the SM64 engine, and the concept lands completely.' },
+                { id:'h94', title:'Neon Genesis Evitalian', system:'SM64 Mod', rom:'roms/patches/Neon-Genesis-Evitalian.bps', cover:'icons/Neon Genesis Evitalian.webp', desc:"Neon Genesis Evangelion retold in the Mushroom Kingdom with custom cutscenes, cinematics and an entirely new control system piloting the 'Evitalian'. One of the most ambitious crossovers ever attempted in this engine." },
+                { id:'h95', title:"Wario's Hint Art", system:'SM64 Mod', rom:'roms/patches/wario-s-hint-art.bps', cover:"icons/Wario's Hint Art.webp", desc:'Wario mails Mario a folder of rude drawings; every star is found by decoding Odyssey-style hint art. A puzzle-explorer built around its one idea, 40 stars of deciphering - the anti-collectathon.' },
+                { id:'h96', title:'Mario Party 64', system:'SM64 Mod', rom:'roms/patches/mario-party-64.bps', cover:'icons/Mario Party 64.webp', desc:'Mario Party inside the SM64 engine: traverse boards, play minigames, collect stars against the AI. 70 stars of board-game structure that no other hack even attempts.' },
+                { id:'h97', title:'Jolly Roger Reimagined', system:'SM64 Mod', rom:'roms/patches/jolly-roger-reimagined.bps', cover:'icons/Jolly Roger Reimagined.webp', desc:"Jolly Roger Bay greatly expanded - what the eel is hiding, what's below the jet stream, and bob-omb buddies in fancy pirate hats. The best 'vanilla level, doubled' remake on RHDC." },
+                { id:'h98', title:'That Time I Became Friends With The Royal Scuttlebug Family And Fell From Space', system:'SM64 Mod', rom:'roms/patches/that-time-i-became-friends-with-the-royal-scuttlebug-family-and-fell-from-space.bps', cover:'icons/That Time I Became Friends With The Royal Scuttlebug Family And Fell From Space.webp', desc:'Exactly what the title says: befriend the royal scuttlebug family, visit Hazy Maze Isles, ride the rocket. A 2024 competition comedy hack that commits to its bit with real warmth.' },
+                { id:'h99', title:"Peach's Pumpkin Party", system:'SM64 Mod', rom:'roms/patches/peach-s-pumpkin-party.bps', cover:"icons/Peach's Pumpkin Party.webp", desc:'Marty - the green thwomp from Mario Kart 64 - was locked away for a very good reason, and this Halloween hack explores why you should never let him out. Made in three days, hilarious throughout, 60fps.' },
+                { id:'h100', title:'WSRM2024 Kaizo Tournament', system:'SM64 Mod', rom:'roms/patches/wsrm2024-kaizo-tournament.bps', cover:'icons/WSRM2024 Kaizo Tournament.webp', desc:'The actual rom used for the SM64 Kaizo Tournament at Winter SM64 Romhack Marathon 2024 - a curated gauntlet of levels from various kaizo hacks. The definitive kaizo sampler pack.' },
+                { id:'h101', title:"King Boo's Dream Invasion", system:'SM64 Mod', rom:'roms/patches/King-Boo-s-Dream-Invasion.bps', cover:"icons/King Boo's Dream Invasion.webp", desc:'King Boo invades the Dream World and Professor E. Gadd has to stop him - a proper story hack with the professor as protagonist. Approachable and charming.' },
+                { id:'h102', title:'Spooky Flying Castle', system:'SM64 Mod', rom:'roms/patches/spooky-flying-castle.bps', cover:'icons/Spooky Flying Castle.webp', desc:'A difficult Halloween castle level made for the SimpleFlips horror competition - one of the most replayed entries of its year. Featured later in Super Mario Senseless Delirium, but this is the original cut.' },
+                { id:'h103', title:'Nightshift at the Beta Museum', system:'SM64 Mod', rom:'roms/patches/nightshift-at-the-beta-museum.bps', cover:'icons/Nightshift at the Beta Museum.webp', desc:"Night guard at the Museum of Super Mario 64 Development History - watch over the beta artifacts. A FNAF-flavored, beta-mythos atmosphere piece that's far smarter than its premise." },
+                { id:'h104', title:'C-up Boost Challenge', system:'SM64 Mod', rom:'roms/patches/c-up-boost-challenge.bps', cover:'icons/C-up Boost Challenge.webp', desc:'A beginner-friendly training hack for the C-up boost (camera acceleration) technique - the movement tech every kaizo player needs. The rare hack that teaches instead of tests, trilingual documented.' },
+                { id:'h105', title:"King Boo's Revenge 2", system:'SM64 Mod', rom:'roms/patches/king-boos-revenge-2.bps', cover:"icons/King Boo's Revenge 2.webp", desc:"King Boo returns and won't be defeated so easily - 182 stars, the second entry of the series that defined story-kaizo. One of the most celebrated hack trilogies on romhacking.com." },
+                { id:'h106', title:'Mario & Flybro: The Mysterious Mansion', system:'SM64 Mod', rom:'roms/patches/Mario---Flybro--The-Mysterious-Mansion.bps', cover:'icons/Mario & Flybro: The Mysterious Mansion.webp', desc:"A short adventure through a mysterious mansion with an unlikely friend, made for Beverly's hacking competition. Console compatible, no expansion pak needed, and the friendship is real." },
+                { id:'h107', title:'The Troll', system:'SM64 Mod', rom:'roms/patches/the-troll.bps', cover:'icons/The Troll.webp', desc:"WIN A SHINY STAR! NO SCAMS, WE PROMISE. A linear troll hack with a story, made for SimpleFlips's Troll Competition 2023 - every trap is honest work, and some are genuinely clever puzzles in disguise." },
+                { id:'h108', title:'Warped Worlds: His Personalized Copy - Anniversary Edition', system:'SM64 Mod', rom:'roms/patches/warped-worlds---his-personalized-copy---anniversary-edition.bps', cover:'icons/Warped Worlds: His Personalized Copy - Anniversary Edition.webp', desc:"The revival of Warped Worlds: custom levels that feel like lost vanilla courses, wrapped in the 'personalized copy' mythos. The Anniversary Edition reveals the full scope of the Koopa King's secrets - 31 stars of polished familiarity." },
+                { id:'h109', title:'Seaside Village', system:'SM64 Mod', rom:'roms/patches/seaside-village.bps', cover:'icons/Seaside Village.webp', desc:'A beach-themed mini-hack that began as a school project and was cleaned up for release - a cozy 7-star village with genuinely nice level flow.' },
+                { id:'h110', title:'Desert Mario 64 2 (Desert Bus 2)', system:'SM64 Mod', rom:'roms/patches/desert-mario-64-2--desert-bus-.bps', cover:'icons/Desert Mario 64 2 (Desert Bus 2).webp', desc:'The sequel nobody asked for: cross the desert, with a thirst meter and a 35-song jukebox plus 70 community billboards to vibe to. Legendary endurance meme - torture was never this fun.' },
+                { id:'h111', title:'Summer Mixhack 2021', system:'SM64 Mod', rom:'roms/patches/summer-mixhack-2021.bps', cover:'icons/Summer Mixhack 2021.webp', desc:"A 2021 collab made by first-time romhackers - and the beginner energy is the charm: 28 stars of wildly varied ideas, some of which became their makers' calling cards." },
+                { id:'h112', title:"Halloween at Boo's", system:'SM64 Mod', rom:'roms/patches/halloween-at-boos.bps', cover:"icons/Halloween at Boo's.webp", desc:'Earn stars from friendly ghosts inside a haunted mansion - the beloved 2018 SimpleFlips Halloween competition entry. Short, spooky, sweet.' },
+                { id:'h113', title:'SM64 Multiplayer', system:'SM64 Mod', rom:'roms/patches/sm64-multiplayer.bps', cover:'icons/SM64 Multiplayer.webp', desc:'THE multiplayer hack: two-player co-op SM64 with Mario and Luigi interacting on screen together - and the patch even works with other rom hacks. 25,000+ downloads; the splitscreen build is the definitive version.' },
+                { id:'h114', title:'Pesky Marios', system:'SM64 Mod', rom:'roms/patches/pesky-marios.bps', cover:'icons/Pesky Marios.webp', desc:'Mario Maker X Tower Defense: set traps to stop the horde of Marios stealing the stars, across a campaign, endless gauntlet and randomized stages. The most original concept hack of its year.' },
+                { id:'h115', title:'Super Wario 64', system:'SM64 Mod', rom:'roms/patches/super-wario-64.bps', cover:'icons/Super Wario 64.webp', desc:"A full Wario World-style moveset inside the complete SM64 game - shoulder charges, ground pounds, enemy grabbing. The 120-star campaign re-tuned around Wario's weight class." },
+                { id:'h116', title:'SM64 Royal Legacy', system:'SM64 Mod', rom:'roms/patches/sm64-royal-legacy.bps', cover:'icons/SM64 Royal Legacy.webp', desc:'The original 30-star traditional platformer for players who have mastered vanilla - 4 worlds, hub, Bowser stage and fight. Sapphire-style purity; the Definitive Edition above adds the polish pass.' },
+                { id:'h117', title:'Slippery Memories', system:'SM64 Mod', rom:'roms/patches/slippery-memories.bps', cover:'icons/Slippery Memories.webp', desc:'Mario slides away through his memories - a slide-hack comp entry built for speedrunning with rank chasing. Every level is a perfect little racing line.' },
+                { id:'h118', title:'The Hidden Temple', system:'SM64 Mod', rom:'roms/patches/the-hidden-temple.bps', cover:'icons/The Hidden Temple.webp', desc:"A Zelda dungeon structured like Zelda: keys, gates, and one contained mystery. The 8th-place entry of SimpleFlips's Zelda competition, and better than its placement." },
+                { id:'h119', title:'Doodle Mario 64', system:'SM64 Mod', rom:'roms/patches/doodle-jump-64.bps', cover:'icons/Doodle Mario 64.webp', desc:'Doodle Jump, but a cheap SM64 version - platform wrap-around, endless vertical falling, and an aspect-ratio toggle on the title screen for the committed. Short, silly, exactly what it says.' },
+                { id:'h120', title:'Minesweeper: Expert Edition', system:'SM64 Mod', rom:'roms/patches/minesweeper-expert-edition.bps', cover:'icons/Minesweeper: Expert Edition.webp', desc:'Minesweeper in SM64, built with C injection - three difficulties and a sign to ground-pound, no platforming at all. A flawless joke that works exactly as advertised.' },
+                { id:'h121', title:'Devastated Forest', system:'SM64 Mod', rom:'roms/patches/devastated-forest.bps', cover:'icons/Devastated Forest.webp', desc:"A single forest level visually inspired by Spruce Stem from Treasure World, with more exotic jumps. One of the prettier single levels you'll play - later featured in Senseless Delirium." },
+                { id:'h122', title:'TROLLLAB', system:'SM64 Mod', rom:'roms/patches/trolllab.bps', cover:'icons/TROLLLAB.webp', desc:'Escape through a hidden underground troll facility - a BONELAB-themed troll hack with real pacing and lore between the traps. Trolls as level design language; the void calls.' },
+                { id:'h123', title:'Purple Poison Paradise', system:'SM64 Mod', rom:'roms/patches/purple-poison-paradise.bps', cover:'icons/Purple Poison Paradise.webp', desc:"A challenge mini-hack inspired by Treasure World's precision - one level, seven stars, no filler. The good kind of difficult." },
+                { id:'h124', title:'Vine Boom Sound Effect 64', system:'SM64 Mod', rom:'roms/patches/vine-boom-sound-effect-64.bps', cover:'icons/Vine Boom Sound Effect 64.webp', desc:'Literally SM64 with every noise except the music replaced by the vine boom. The most honest retexture on romhacking.com, and somehow it stays funny for the full 120 stars.' },
+                { id:'h125', title:'Ztar Attack Rebooted Hint Arts', system:'SM64 Mod', rom:'roms/patches/ztar-attack-rebooted-hint-arts.bps', cover:'icons/Ztar Attack Rebooted Hint Arts.webp', desc:"The site's Ztar Attack Rebooted, remixed with 30 hint-art-placed stars and a healthy dose of brainrot - the i-button warning is sincere. Play it for the art, stay for the hints." },
+                { id:'h126', title:'Monroe Park', system:'SM64 Mod', rom:'roms/patches/monroe-park.bps', cover:'icons/Monroe Park.webp', desc:'Use a mini-camera to solve perspective puzzles in an orthographic little park - the 12th-place Zelda competition entry that deserved top 3. Photography as a game mechanic, 200 years ahead of its time.' },
+                { id:'h127', title:'Snowy Nightsky', system:'SM64 Mod', rom:'roms/patches/snowy-nightsky.bps', cover:'icons/Snowy Nightsky.webp', desc:'Seven stars around the core that controls the light of night - one mildly challenging, beautifully moody level. A perfect single-serving winter hack.' },
+                { id:'h128', title:'Nice of Doom Demo', system:'SM64 Mod', rom:'roms/patches/nice-of-doom-demo.bps', cover:'icons/Nice of Doom Demo.webp', desc:'A 2-level demo of NICE of Doom: a clean revisit of the classic Night of Doom with light kaizo RoD-style redesigns. The demo alone is better than most full hacks.' },
+                { id:'h129', title:'Christmas Factory', system:'SM64 Mod', rom:'roms/patches/christmas-factory.bps', cover:'icons/Christmas Factory.webp', desc:'A tough factory-themed Christmas level using advanced movement tech, made for the 5th SimpleFlips competition. Precision with tinsel on it.' },
+                { id:'h130', title:'Abandoned Gardens - (B3313: Integer Limit DEMO)', system:'SM64 Mod', rom:'roms/patches/abandoned-gardens----b3313--integer-limit-demo-.bps', cover:'icons/Abandoned Gardens - (B3313: Integer Limit DEMO).webp', desc:"The B3313: Integer Limit demo - the garden that holds the remnants of that which came before. 15 stars of the maze's deepest lore layer; essential for anyone who finished Unabandoned." },
+                { id:'h131', title:'Another Generic Kaizo Level', system:'SM64 Mod', rom:'roms/patches/another-generic-kaizo-level.bps', cover:'icons/Another Generic Kaizo Level.webp', desc:"One honestly-named kaizo level, around Box World's hardest tier, released because it fit nowhere else. Generic name, non-generic jumps." },
+                { id:'h132', title:'So Long, Gay Bowser', system:'SM64 Mod', rom:'roms/patches/so-long--gay-bowser.bps', cover:'icons/So Long, Gay Bowser.webp', desc:'Bowser leaves for Sarasaland and reminisces about his relationship with Mario - four stars of mini-challenges and genuine emotional sincerity. The meme title hides something weirdly touching.' },
+                { id:'h133', title:'Golden Rings Of Autumn', system:'SM64 Mod', rom:'roms/patches/golden-rings-of-autumn.bps', cover:'icons/Golden Rings Of Autumn.webp', desc:'A single autumn-forest slide level from the 2024 Slide Competition - short, gorgeous, and perfectly tuned. The good kind of one-level hack.' },
+                { id:'h134', title:'Troll Mansion', system:'SM64 Mod', rom:'roms/patches/troll-mansion.bps', cover:'icons/Troll Mansion.webp', desc:'Save Luigi from an unknown haunted mansion, room by trapped room. A compact troll hack with smart, readable traps - you always lose to something you understood.' },
+                { id:'h135', title:"Serium's Silly Christmas 2024 - Return of the Bleh", system:'SM64 Mod', rom:'roms/patches/serium-s-silly-christmas-2024---return-of-the-bleh.bps', cover:"icons/Serium's Silly Christmas 2024 - Return of the Bleh.webp", desc:'The Romhack Holiday Party has begun, and something more sinister lurks at the party. Nine stars of holiday warmth with one excellent twist.' },
+                { id:'h136', title:'Bowser Cleans', system:'SM64 Mod', rom:'roms/patches/bowser-cleans.bps', cover:'icons/Bowser Cleans.webp', desc:"Bowser hasn't left his castle since his last defeat, so Peach sends Mario to check on him - a short, hard, weirdly melancholy linear hack. The quietest 8.6 rating on RHDC." },
+                { id:'h137', title:'City Rumble (Part 1)', system:'SM64 Mod', rom:'roms/patches/City-Rumble--Part-1-.bps', cover:'icons/City Rumble (Part 1).webp', desc:'A silly robot girl beats up an entitled rich guy who stole her pendant, talking to goofy city residents along the way. Part 1 of a story hack with actual narrative momentum.' },
+                { id:'h138', title:'On Ice 64', system:'SM64 Mod', rom:'roms/patches/on-ice-64.bps', cover:'icons/On Ice 64.webp', desc:"Mario wants to join the Penguin Club and must survive their deadly slides to prove he's cool enough - a slide competition hack with an original song and real commitment to the bit." },
+                { id:'h139', title:'Little Dimension', system:'SM64 Mod', rom:'roms/patches/little-dimension.bps', cover:'icons/Little Dimension.webp', desc:'A short-but-fun hack from the Daily Katze series with some genuinely interesting jumps. Small scope, high execution, no wasted stars.' },
+                { id:'h140', title:'SM64 Green Demon Challenge (IngoH Version)', system:'SM64 Mod', rom:'roms/patches/sm64-green-demon-challenge-ingoh-version.bps', cover:'icons/SM64 Green Demon Challenge (IngoH Version).webp', desc:"The famous Green Demon challenge, built into the game: a poisonous 1-up actively hunts you through every level while you collect stars. IngoH's build is the definitive version of speedrunning's cruellest meme." },
+                { id:'h141', title:'Sloped Summits in the Sky', system:'SM64 Mod', rom:'roms/patches/sloped-summits-in-the-sky.bps', cover:'icons/Sloped Summits in the Sky.webp', desc:'High mountain slides above the clouds for the toads - a Slide Competition entry with three of the cleanest descent lines in the scene.' },
+                { id:'h142', title:'Mario Aimlessly Drives a Car Around the City 64', system:'SM64 Mod', rom:'roms/patches/mario-aimlessly-drives-a-car-around-the-city-64.bps', cover:'icons/Mario Aimlessly Drives a Car Around the City 64.webp', desc:"Mario must drive around the city completing 30 tasks - the 2nd-place hack of scuttlebug_raiser's competition. The name undersells it: this is the SM64 GTA-lite you didn't know you needed." },
+                { id:'h143', title:'Star Revenge 7: Park of Time ', system:'SM64 Mod', rom:'roms/patches/star-revenge-7-park-of-time-.bps', cover:'icons/Star Revenge 7: Park of Time .webp', desc:"Star Revenge 7: a park split into water, sky and time sections, with ability-unlocking badges that gate progression - walljumps and triple jumps come back as you earn them. 121 stars; one of the series' best." },
+                { id:'h144', title:'City in the Sky 64', system:'SM64 Mod', rom:'roms/patches/city-in-the-sky-64.bps', cover:'icons/City in the Sky 64.webp', desc:'A first try at non-kaizo design: a little adventure above the sky, loosely inspired by the Twilight Princess dungeon of the same name. Clean, confident, five stars of sky.' },
+                { id:'h145', title:"Kirby's Kitchen", system:'SM64 Mod', rom:'roms/patches/kirbys-kitchen.bps', cover:"icons/Kirby's Kitchen.webp", desc:"A song-queue throwback hack - Kirby's kitchen with a soundtrack you assemble yourself. A music competition entry that plays like a jukebox with platforming attached." },
+                { id:'h146', title:'Tall Trunk Galaxy 64', system:'SM64 Mod', rom:'roms/patches/tall-trunk-galaxy-64.bps', cover:'icons/Tall Trunk Galaxy 64.webp', desc:'Tall Trunk Galaxy from Super Mario Galaxy 2 rebuilt as a slide hack, with a small hub hiding fun extras. Two stars of perfect momentum nostalgia.' },
+                { id:'h147', title:'Koopa Beach (single level)', system:'SM64 Mod', rom:'roms/patches/koopa-beach-.bps', cover:'icons/Koopa Beach (single level).webp', desc:"Bob-omb Battlefield replaced by a sunny beach - cave, island, windmill and all. The author's second hack and a genuinely lovely first impression of what level swaps can be." },
+                { id:'h148', title:'so retro slide', system:'SM64 Mod', rom:'roms/patches/so-retro-slide.bps', cover:'icons/so retro slide.webp', desc:'What if SM64 was #retro and #8bit on the #NES - a joke that turns out to be a legitimately great NES-styled slide level with a cover soundtrack to match.' },
+                { id:'h149', title:"Peach's Cake Party", system:'SM64 Mod', rom:'roms/patches/peachs-cake-party.bps', cover:"icons/Peach's Cake Party.webp", desc:'Peach invites you to a shiny new castle for a cake party - want that shiny cake? Wanna become famous? Be there or be square. A decomp-built mystery box that is much more than its premise.' },
+                { id:'h150', title:'Bonnibel Bubblegum demo', system:'SM64 Mod', rom:'roms/patches/bonnibel-bubblegum.bps', cover:'icons/Bonnibel Bubblegum demo.webp', desc:"A small 2-level demo testing casual design instead of the author's usual light kaizo - and the casual side wins. Fourteen stars of easy charm." },
+                { id:'h151', title:'Flappy Mario 64', system:'SM64 Mod', rom:'roms/patches/flappy-mario-64.bps', cover:'icons/Flappy Mario 64.webp', desc:"Flappy Bird recreated inside SM64. Good luck, and try not to throw your controller into a wall. The physics are exactly as cursed as you're imagining." },
+                { id:'h152', title:'Super Spooky Mario 666 [2019 Demo]', system:'SM64 Mod', rom:'roms/patches/super-spooky-mario-666-demo.bps', cover:'icons/Super Spooky Mario 666 [2019 Demo].webp', desc:'The 2019 SimpleFlips Halloween Competition winner: a Spirit Jump move, a demon named Diavola, and 16 stars of properly engineered spook. The demo that proved horror hacks can be full games.' },
+                { id:'h153', title:"Luigi's Mansion 74 (DEMO)", system:'SM64 Mod', rom:'roms/patches/Luigi-s-Mansion-74--DEMO-.bps', cover:"icons/Luigi's Mansion 74 (DEMO).webp", desc:"Super Mario 74 crossed with Luigi's Mansion - the precision of SM74 in a haunted setting. Thirteen stars of demo, and the fusion genuinely works." },
+                { id:'h154', title:"Snowman's Land Remade", system:'SM64 Mod', rom:'roms/patches/snowmans-land-remade.bps', cover:"icons/Snowman's Land Remade.webp", desc:"The 3rd-place 'Reimagined' competition entry: vanilla's coldest level rebuilt with modern tools and new ideas. The best single-course remake on the site." },
+                { id:'h155', title:'Super Memey Christmas 2026', system:'SM64 Mod', rom:'roms/patches/super-memey-christmas-2026.bps', cover:'icons/Super Memey Christmas 2026.webp', desc:'A meme Christmas hack absolutely loaded with inside jokes from every corner of the community. 30 stars of shitpost with real level design underneath.' },
+                { id:'h156', title:'Super Luigi 64 (From Source Code)', system:'SM64 Mod', rom:'roms/patches/super-luigi-64--from-source-code-.bps', cover:'icons/Super Luigi 64 (From Source Code).webp', desc:"Luigi 64: A Game That Has Luigi Not Mario Luigi. The classic 'play as Luigi' dream rebuilt from source code with proper green physics - and a readme that deserves its own review." },
+                { id:'h157', title:'Mario and the Mystic Purple Stars', system:'SM64 Mod', rom:'roms/patches/mario-and-the-mystic-purple-stars.bps', cover:'icons/Mario and the Mystic Purple Stars.webp', desc:"Progji's second hack: 14 full courses and 115 stars. One of the biggest and most polished full campaigns of its year, criminally underplayed." },
+                { id:'h158', title:'Verycat Adventure', system:'SM64 Mod', rom:'roms/patches/verycat-adventure.bps', cover:'icons/Verycat Adventure.webp', desc:'Collect potato chips scattered around the world - a nonstop casual meme hack, 125 stars, guest levels included. buh. Somehow both the silliest and one of the most complete hacks on this list.' },
+                { id:'h159', title:'Movement Puzzles 1', system:'SM64 Mod', rom:'roms/patches/movement-puzzles-1.bps', cover:'icons/Movement Puzzles 1.webp', desc:"Unconventional movement challenges that test what you actually know about SM64 physics - hard to figure out, simple once understood. A puzzle box made of the game's own rules." },
+                { id:'h160', title:'Slide City', system:'SM64 Mod', rom:'roms/patches/slide-city.bps', cover:'icons/Slide City.webp', desc:"'There was an attempt~' - the author's own description is accurate: an unfinished, slightly broken slide comp entry that is still worth one run for its ideas. Honest fun." },
+                { id:'h161', title:'Fangame Marathon 2023 Singlestar Tournament', system:'SM64 Mod', rom:'roms/patches/fangame-marathon-2023-singlestar-tournament.bps', cover:'icons/Fangame Marathon 2023 Singlestar Tournament.webp', desc:"The actual tournament rom from Fangame Marathon 2023's SM64 Singlestar event - a curated set of single-star levels from various hacks. The competitive sampler." },
+                { id:'h162', title:"Luigi's Mansion 64.5 [Super Player Mode]", system:'SM64 Mod', rom:'roms/patches/luigis-mansion-645-super-player-mode.bps', cover:"icons/Luigi's Mansion 64.5 [Super Player Mode].webp", desc:"LinCrash's Luigi's Mansion 64, updated and rebalanced as the hard 'Super Player' mode - 111 stars of haunted Luigi. The definitive way to play the classic." },
+                { id:'h163', title:"King Boo's Revenge X", system:'SM64 Mod', rom:'roms/patches/king-boos-revenge-x.bps', cover:"icons/King Boo's Revenge X.webp", desc:"King Boo returns 'for real, won't be defeated so easily' - the third entry of the story-kaizo trilogy, 160 stars. One of the highest-rated full hacks on romhacking.com, period." },
+                { id:'h164', title:'Smashma Halloween', system:'SM64 Mod', rom:'roms/patches/smashma-halloween.bps', cover:'icons/Smashma Halloween.webp', desc:'Mario and some toads are transported to Purgatory - a Halloween 2 competition entry with real atmosphere and seven stars of dread.' },
+                { id:'h165', title:'Infinite Slide', system:'SM64 Mod', rom:'roms/patches/infinite-slide.bps', cover:'icons/Infinite Slide.webp', desc:'An infinite-runner slide: the mountain never ends, the score climbs, you die eventually. Built for the 2024 Slide Competition and weirdly hard to put down.' },
+                { id:'h166', title:'Star Revenge 2 Act 1: To the Moon', system:'SM64 Mod', rom:'roms/patches/star-revenge-2-act-1-to-the-moon.bps', cover:'icons/Star Revenge 2 Act 1: To the Moon.webp', desc:'The once-scrapped Star Revenge 2 demo, finished: 85 stars, the first three levels re-imagined and the rest brand new. Fully embraces memes - the funniest entry in the series and still a full campaign.' },
+                { id:'h167', title:'Extreme Desert Bus 2: Half a Bus 64', system:'SM64 Mod', rom:'roms/patches/extreme-desert-bus-2--half-a-bus-64.bps', cover:'icons/Extreme Desert Bus 2: Half a Bus 64.webp', desc:"SimpleFlips' 'Extreme Desert Bus 2: Half a Bus' level rebuilt for the Slide Competition. You know exactly what this is. That's the point." },
+                { id:'h168', title:'Mario 64 The Lost Gallery', system:'SM64 Mod', rom:'roms/patches/liminal-gallery.bps', cover:'icons/Mario 64 The Lost Gallery.webp', desc:"'I created a world... just for you, player.' A first hack inspired by B3313 and Liminal Dream - 40 stars of dreamlike spaces without any AI story in it. One of the most affecting atmosphere hacks on RHDC." },
+                { id:'h169', title:'Tower of Delight', system:'SM64 Mod', rom:'roms/patches/tower-of-delight.bps', cover:'icons/Tower of Delight.webp', desc:'A Japanese community hack with a clear philosophy: classic level sizes, less spread-out collectibles, friendlier difficulty - 140 stars of pure comfort design. The most wholesome big hack on the site.' },
+                { id:'h170', title:'Mario Goes To Traisure Island 64', system:'SM64 Mod', rom:'roms/patches/Mario-Goes-To-Traisure-Island-64.bps', cover:'icons/Mario Goes To Traisure Island 64.webp', desc:"Mario and Toad look for the stolen 'traisure' (yes, it's intentionally misspelled). A small hack with small pranks that will deceive you at least a few times - guaranteed by the author." },
+                { id:'h171', title:'Luigi and the Forest Ruins Rebooted', system:'SM64 Mod', rom:'roms/patches/luigi-and-the-forest-ruins-rebooted.bps', cover:'icons/Luigi and the Forest Ruins Rebooted.webp', desc:'The successor to Luigi and the Forest Ruins: 40 stars of polished exploration with Luigi. The reboot improves every level of the original and adds more.' },
+                { id:'h172', title:'24h Hack : Boot Valley (2025)', system:'SM64 Mod', rom:'roms/patches/sm64-rom-hack-2025.bps', cover:'icons/24h Hack : Boot Valley (2025).webp', desc:"A 7-star hack made in under 24 hours for the author's return to romhacking - a mountain dam with French dialogue that 'serves no purpose'. A perfect palate cleanser." },
+                { id:'h173', title:'Luigi Is Really Real', system:'SM64 Mod', rom:'roms/patches/luigi-is-really-real.bps', cover:'icons/Luigi Is Really Real.webp', desc:"A piece of history: the oldest known SM64 rom hack in existence, featured in the first SM64-related YouTube video (August 27, 2005). It's Luigi. He's really real. Play it as a museum piece that happens to be a full game." },
+                { id:'h174', title:'SM64: The Dark Green Stars', system:'SM64 Mod', rom:'roms/patches/sm64--the-dark-green-stars.bps', cover:'icons/SM64: The Dark Green Stars.webp', desc:"The Dark Stars under the Green Comet: 55 new dark green stars to find across the original's brooding levels. The definitive way to replay Caasje's cult classic." },
+                { id:'h175', title:'Super Spooky 64', system:'SM64 Mod', rom:'roms/patches/super-spooky-64.bps', cover:'icons/Super Spooky 64.webp', desc:'Halloween 2020 in two stages and 14 stars - properly spooky, generously coined, patched to be friendly. Small, well-crafted horror.' },
+                { id:'h176', title:"Mario's Nightmare 64: Green Dream", system:'SM64 Mod', rom:'roms/patches/marios-nightmare-64-green-dream.bps', cover:"icons/Mario's Nightmare 64: Green Dream.webp", desc:"Mario's Nightmare meets Green Stars: 100 stars scattered across the dream world and the nightmare world. The v1.3b balance pass makes it the definitive build." },
+                { id:'h177', title:'Detective Mario: Murder on Ice', system:'SM64 Mod', rom:'roms/patches/Detective-Mario--Murder-on-Ice.bps', cover:'icons/Detective Mario: Murder on Ice.webp', desc:'A murder mystery: interrogate NPCs, break the facade of the townsfolk, solve the death of one unlucky penguin. The most narrative-ambitious hack on the site - Ace Attorney energy in an N64 engine.' },
+                { id:'h178', title:'Jolly Model Jam Showcase', system:'SM64 Mod', rom:'roms/patches/jolly-model-jam-showcase.bps', cover:'icons/Jolly Model Jam Showcase.webp', desc:"A trophy-case hack showcasing every model made for the Jolly Model Jam secret santa. Zero challenge, pure gallery - the community's modeling craft on display." },
+                { id:'h179', title:"Ztar's Dream", system:'SM64 Mod', rom:'roms/patches/ztars-dream.bps', cover:"icons/Ztar's Dream.webp", desc:'A gauntlet of short platforming challenges in a row with a single star at the end, made for the ROM Hack Time Challenge. A perfectly compressed kaizo espresso.' },
+                { id:'h180', title:'SM64 Halloween Mayhem', system:'SM64 Mod', rom:'roms/patches/sm64-halloween-mayhem.bps', cover:'icons/SM64 Halloween Mayhem.webp', desc:"A Halloween hack by Kaze - the name behind Last Impact and many of the scene's biggest releases - with custom modeling by Kinopio. Eight stars of professional-grade spooky." },
+                { id:'h181', title:'Demon Run 64', system:'SM64 Mod', rom:'roms/patches/demon-run-64.bps', cover:'icons/Demon Run 64.webp', desc:"Traverse four neat levels while a Green Demon is hot on your tail - the chase mechanic formalized into a linear campaign. Don't stall." },
+                { id:'h182', title:'Mushroom Impossible', system:'SM64 Mod', rom:'roms/patches/mushroom-impossible.bps', cover:'icons/Mushroom Impossible.webp', desc:"A short hack about bank heists, wallkicks, and slides, made to be enjoyable for lower skill levels 'because I am bad at SM64' (author's words). Honest, friendly, fun." },
+                { id:'h183', title:"Luigi's Mansion 64.5 [Easy Mode]", system:'SM64 Mod', rom:'roms/patches/luigis-mansion-645-easy-mode.bps', cover:"icons/Luigi's Mansion 64.5 [Easy Mode].webp", desc:"LinCrash's Luigi's Mansion 64 updated and rebalanced into easy mode - the accessible way into the haunted classic, still 111 stars deep." },
+                { id:'h184', title:'Snowy Wonderland', system:'SM64 Mod', rom:'roms/patches/snowy-wonderland.bps', cover:'icons/Snowy Wonderland.webp', desc:'A Christmas hack with trees, caves, and presents, made for the 5th SimpleFlips competition. Nine stars of holiday comfort.' },
+                { id:'h185', title:'Star Revenge 2.5: Remnant of Doom', system:'SM64 Mod', rom:'roms/patches/star-revenge-25-remnant-of-doom.bps', cover:'icons/Star Revenge 2.5: Remnant of Doom.webp', desc:"The Star Revenge 2 remake: levels from NoD edited to be more manageable and better looking, then the same levels again - harder. 115 stars and a difficulty 8.2 tag: the series' peak challenge." },
+                { id:'h186', title:'Ztar Attack 3 - Dimensional Panic', system:'SM64 Mod', rom:'roms/patches/ztar-attack-3---dimensional-panic.bps', cover:'icons/Ztar Attack 3 - Dimensional Panic.webp', desc:"The long-awaited third installment of the Ztar Attack saga - currently a demo, but 25 stars of it shows the series' signature dimensional set pieces at full power." },
+                { id:'h187', title:'Ultra Jump Mania - Simpleflip Island', system:'SM64 Mod', rom:'roms/patches/Ultra-Jump-Mania---Simpleflip-Island.bps', cover:'icons/Ultra Jump Mania - Simpleflip Island.webp', desc:"Glitch Productions' Tari crosses over from the real world into SM64 on Simpleflip Island. A single-level crossover comp entry with real production value." },
+                { id:'h188', title:'Troll Tower 64', system:'SM64 Mod', rom:'roms/patches/troll-tower-64.bps', cover:'icons/Troll Tower 64.webp', desc:'A first romhack: one tower, one star at the end, all textures self-made or vanilla. Short, sincere, and a great snapshot of where every hacker starts.' },
+                { id:'h189', title:'Bob-Omb Village', system:'SM64 Mod', rom:'roms/patches/bob-omb-village.bps', cover:'icons/Bob-Omb Village.webp', desc:'Bob-omb Battlefield replaced by a fully custom Bob-omb Village; the rest of the game unchanged. A cozy little level swap with a real village to wander.' },
+                { id:'h190', title:"Wario's Farm", system:'SM64 Mod', rom:'roms/patches/warios-farm.bps', cover:"icons/Wario's Farm.webp", desc:"One level: Wario's Farm, replacing Bob-omb Battlefield. Seven stars of farm-fresh jumps - the 'Wario does an honest day's work' hack." },
+                { id:'h191', title:"SimpleFlips's Mansion", system:'SM64 Mod', rom:'roms/patches/simpleflipss-mansion.bps', cover:"icons/SimpleFlips's Mansion.webp", desc:'SimpleFlips flees infinite GBJ and hides in an abandoned (haunted) mansion. Made for his 3rd competition; thirteen stars of in-jokes with real design underneath.' },
+                { id:'h192', title:'Khaoze: Chaos Edition', system:'SM64 Mod', rom:'roms/patches/khaoze--chaos-edition.bps', cover:'icons/Khaoze: Chaos Edition.webp', desc:"Chaos Edition with a purpose: 42 new 'features' AND a brand new grand boss fight against Kaze Emanuar himself. The meme format matured into an actual game." },
+                { id:'h193', title:'Super 64 Desert Wheel', system:'SM64 Mod', rom:'roms/patches/super-64-desert-wheel.bps', cover:'icons/Super 64 Desert Wheel.webp', desc:"You're going to have a wheely good time. A first hack that is exactly one joke and one level, and both land." },
+                { id:'h194', title:'Grandpa Breaks Out Of The Retirement Home And Yearns For Kaizo 64', system:'SM64 Mod', rom:'roms/patches/grandpa-breaks-out-of-the-retirement-home-and-yearns-for-kaizo-64.bps', cover:'icons/Grandpa Breaks Out Of The Retirement Home And Yearns For Kaizo 64.webp', desc:"Grandpa is fed up with the old folk's home and wants to play his favourite 10/10 hack, SezNative Reminiscence. Made for Katze's SNR competition; the title tells you everything and nothing." },
+                { id:'h195', title:"Fazana's ONE Jam Entry", system:'SM64 Mod', rom:'roms/patches/Fazana-s-ONE-Jam-Entry.bps', cover:"icons/Fazana's ONE Jam Entry.webp", desc:"Collect the star - but you only get ONE of each allowed move type. Built in a day for the ONE Jam: a strict-rules puzzle that's bigger than its footprint." },
+                { id:'h196', title:'Mario and the Mirror Temple', system:'SM64 Mod', rom:'roms/patches/mario-and-the-mirror-temple.bps', cover:'icons/Mario and the Mirror Temple.webp', desc:"Celeste's Mirror Temple in SM64: 2.5D platforming with custom moving blocks, made for a speedhack challenge. The tightest 2.5D work in the scene." },
+                { id:'h197', title:"Sanoj's Aventur Alpha Redone", system:'SM64 Mod', rom:'roms/patches/aventure-alpha-redone.bps', cover:"icons/Sanoj's Aventur Alpha Redone.webp", desc:"A 'redone' version of a friend's first hack, because the community 'thought it would be funny'. Eleven stars of affectionate vandalism - the original author is in on the joke." },
+                { id:'h198', title:"Bowser's Big Bake", system:'SM64 Mod', rom:'roms/patches/bowser-invades-the-cake-world.bps', cover:"icons/Bowser's Big Bake.webp", desc:"A recreation of 'QT Sans' Birthday' as its maker's introduction to romhacking. Undertale x Bowser's kitchen, with intentional bugs left in ' ;D'." },
+                { id:'h199', title:"Mario's House of Horror", system:'SM64 Mod', rom:'roms/patches/marios-house-of-horror.bps', cover:"icons/Mario's House of Horror.webp", desc:'Luigi entered the House of Horrors days ago and never returned. Dare you enter too? A Halloween 2 comp entry - run with counter factor 2 as the mod note says, and the horror works.' },
+                { id:'h200', title:'Snowstorm Avalanche', system:'SM64 Mod', rom:'roms/patches/snowstorm-avalanche.bps', cover:'icons/Snowstorm Avalanche.webp', desc:"LinCrash's tribute to King Boo's Revenge: one level remastered and made 'as challenging as possible with extra gimmicks'. The Kaizo-Bowser-DK side quest you didn't know existed." },
+                { id:'h201', title:'Bowser Course Rush', system:'SM64 Mod', rom:'roms/patches/bowser-course-rush.bps', cover:'icons/Bowser Course Rush.webp', desc:"Inspired by SmokeScream64's Bowser Gauntlet: every Bowser course, remixed and rushed through in sequence. Pure boss-run energy, four stars of fire." },
+                { id:'h202', title:'HI IM DAISY 64', system:'SM64 Mod', rom:'roms/patches/hi-im-daisy-64.bps', cover:'icons/HI IM DAISY 64.webp', desc:"Every texture, sound and line of dialog replaced with Daisy. HI IM DAISY. The purest execution of a single joke in rom hacking history - and it's a full 120-star game." },
+                { id:'h203', title:'Puzzlebox 64', system:'SM64 Mod', rom:'roms/patches/puzzle-box-64.bps', cover:'icons/Puzzlebox 64.webp', desc:"Chinese hacker Bramblewood's levels built from physical and chemical knowledge - you need deep understanding to finish. Difficulty 9.5: the hardest puzzle hack in existence, trilingual-documented." },
+                { id:'h204', title:"Yoshi's Adventure 96: Puzzles for Yoshis", system:'SM64 Mod', rom:'roms/patches/yoshis-adventure-96-puzzles-for-yoshis.bps', cover:"icons/Yoshi's Adventure 96: Puzzles for Yoshis.webp", desc:"A puzzle hack where you play as Yoshi - 39 stars of egg-logic and tongue-based problem solving. The rare puzzle hack that's also a proper Yoshi game." },
+                { id:'h205', title:'SM64 Paradise Island', system:'SM64 Mod', rom:'roms/patches/SM64-Paradise-Island.bps', cover:'icons/SM64 Paradise Island.webp', desc:"Mario and Peach go on vacation, but Peach forgot the power stars at the castle - and of course it won't go as planned. A 50-star major hack that feels like a lost vacation DLC." },
+                { id:'h206', title:'SM64: Star Voyage', system:'SM64 Mod', rom:'roms/patches/sm64--star-voyage.bps', cover:'icons/SM64: Star Voyage.webp', desc:"A first hack: 21 stars, honest collision glitches, and genuine charm. 'Short and sweet' per its own tags - and a name to watch if the author keeps going." }
+                    ]
         };
-
-        /* Bring-your-own tiles: full metadata for the Dreamcast classics,
-           played from the user's OWN dumps. Clicking one opens a file
-           picker; the chosen GDI/CHD/CDI becomes a library game with this
-           cover + categories already attached. */
-        const DC_BYO = [
-            { title:'Sonic Adventure', cover:'icons/Sonic Adventure.webp', skill:'medium', hours:'~12h', lb:3, desc:'The Dreamcast launch title that redefined Sonic - six playable storylines, the Chao Garden, and a soundtrack that never sits down. The original DC version\'s lighting and music licensing remain the definitive take for purists.' },
-            { title:'Sonic Adventure 2', cover:'icons/Sonic Adventure 2.webp', skill:'medium', hours:'~15h', lb:4, desc:'Hero and Dark campaigns, the Chao Karate, and Green Hill Zone as a 100% reward - the game that locked in the Adventure formula. The DC original is still the fastest, cleanest version.' },
-            { title:'Toy Story 2: Buzz Lightyear to the Rescue', cover:'icons/Toy Story 2.webp', skill:'easy', hours:'~8h', lb:3, desc:'Traveller\'s Tales\' beloved licensed platformer - tight moveset, tons of Pizza Planet tokens and honest-to-goodness good level design. One of the best film games of its era.' },
-            { title:'Jet Set Radio', cover:'icons/Jet Set Radio.webp', skill:'medium', hours:'~8h', lb:3, desc:'Cel-shaded graffiti rebellion through a Tokyo-to soundtrack by Hideki Naganuma. Still one of the coolest games ever made.' },
-            { title:'Crazy Taxi', cover:'icons/Crazy Taxi.webp', skill:'easy', hours:'~4h', lb:2, desc:'YEAH YEAH YEAH YEAH YEAH! The Offspring-scored arcade fare machine. Learn the Crazy Drift, ignore the traffic laws.' },
-            { title:'Power Stone', cover:'icons/Power Stone.webp', skill:'easy', hours:'~3h', lb:2, desc:'Capcom\'s fully-3D arena fighter - grab power stones, transform, wreck the furniture. A pure Dreamcast original.' },
-            { title:'Soulcalibur', cover:'icons/Soulcalibur.webp', skill:'medium', hours:'~5h', lb:2, desc:'The launch game that made every arcade perfect-port promise come true. Weapon-based fighting at a fidelity nobody believed a console could do in 1999.' },
-            { title:'Marvel vs Capcom 2', cover:'icons/Marvel vs Capcom 2.webp', skill:'easy', hours:'varies', lb:2, desc:'56 characters, jazz-infused menus, infinite team chemistry - the eternal 2v2 (ahem, 3v3) party. The DC version is the tournament-standard port.' },
-            { title:'Skies of Arcadia', cover:'icons/Skies of Arcadia.webp', skill:'medium', hours:'~40h', lb:4, desc:'Air pirates, sky continents and one of the great JRPG casts - an adventure whose optimism still feels radical.' },
-            { title:'Resident Evil Code Veronica', cover:'icons/Resident Evil Code Veronica.webp', skill:'medium', hours:'~12h', lb:3, desc:'The first fully-3D Resident Evil - Claire and Chris, the Ashford twins, and the most cinematic entry of the classic era.' },
-            { title:'Shenmue', cover:'icons/Shenmue.webp', skill:'easy', hours:'~18h', lb:4, desc:'The game that invented the open-world weather system, the QTE, and spending forty hours asking sailors about mirrors. A monument of ambition.' },
-            { title:'Phantasy Star Online', cover:'icons/Phantasy Star Online.webp', skill:'medium', hours:'endless', lb:4, desc:'The console online-RPG pioneer. Episodes, rare hunts, and MAGs - the original loot-grind social space.' }
-        ];
 
         // Map rom filename -> display title (used to auto-match imported saves)
         const ROM_TITLE_INDEX = {};
@@ -578,31 +619,32 @@
             } catch (e) {}
         }
 
-        let userGames = { 'og-roms': [], 'rom-hacks': [], 'dreamcast': [] };
+        let userGames = { 'og-roms': [], 'rom-hacks': [] };
         let selectedIndex = 0, cards = [], currentTab = 'og-roms';
         let visibleGames = []; // v13: the filtered list the grid currently shows
 
         function getAllGames(tab) {
             if (tab === 'og-roms') return [...builtinGames['og-roms'], ...userGames['og-roms']];
             if (tab === 'rom-hacks') return [...builtinGames['rom-hacks'], ...userGames['rom-hacks']];
-            if (tab === 'dreamcast') return [...builtinGames['dreamcast'], ...userGames['dreamcast']];
-            if (tab === 'your-games') return [...userGames['og-roms'], ...userGames['rom-hacks'], ...userGames['dreamcast']];
+            if (tab === 'your-games') return [...userGames['og-roms'], ...userGames['rom-hacks']];
             return [];
         }
 
-        // ===== FILTERS (skill + length + search) =====
-        const SKILL_CHIPS = ['All', 'easy', 'medium', 'hard', 'extreme'];
-        const LEN_CHIPS = [0, 1, 2, 3, 4];
-        const LEN_LABELS = { 0: 'All', 1: '<3h', 2: '3-8h', 3: '8-15h', 4: '15h+' };
+        // ===== FILTERS (search + sort) =====
         const FILTERS = {
-            'og-roms':   { skill: 'All', len: 0, q: '' },
-            'rom-hacks': { skill: 'All', len: 0, q: '' },
-            'dreamcast': { skill: 'All', len: 0, q: '' }
+            'og-roms':   { q: '', sort: 'featured' },
+            'rom-hacks': { q: '', sort: 'featured' }
         };
+        const SORT_LABELS = {
+            featured: 'Featured', az: 'A - Z'
+        };
+        function applySorting(games, sort) {
+            const list = games.slice(); // never mutate the source array
+            if (sort === 'az') list.sort(function (a, b) { return a.title.localeCompare(b.title); });
+            return list;
+        }
         function applyFilters(games, f) {
             return games.filter(function (g) {
-                if (f.skill !== 'All' && (g.skill || '') !== f.skill) return false;
-                if (f.len !== 0 && (g.lb || 0) !== f.len) return false;
                 // keep only titles that CONTAIN the query
                 if (f.q && g.title.toLowerCase().indexOf(f.q) === -1) return false;
                 return true;
@@ -617,50 +659,39 @@
             // Re-rendering on every keystroke would drop the search box's
             // focus mid-typing - afterwards only the chip states sync.
             if (rebuild || !bar.dataset.built) {
-                const cap = function (s) { return s.charAt(0).toUpperCase() + s.slice(1); };
-                let html = '<div class="chip-row"><span class="chip-row-label">Skill</span>';
-                for (const s of SKILL_CHIPS) {
-                    html += '<button class="fchip" data-skill="' + s + '">' + (s === 'All' ? 'All' : cap(s)) + '</button>';
+                let html = '';
+                // v15 polish: sort control + search with a clear button + live count
+                html += '<div class="fb-tools">';
+                html += '<select class="sort-box" aria-label="Sort">';
+                for (const k in SORT_LABELS) {
+                    html += '<option value="' + k + '"' + (f.sort === k ? ' selected' : '') + '>' + SORT_LABELS[k] + '</option>';
                 }
-                html += '</div><div class="chip-row"><span class="chip-row-label">Length</span>';
-                for (const l of LEN_CHIPS) {
-                    html += '<button class="fchip" data-len="' + l + '">' + LEN_LABELS[l] + '</button>';
-                }
+                html += '</select>';
+                html += '<div class="search-wrap"><input class="search-box" type="text" placeholder="Search games...">';
+                html += '<button class="search-clear" title="Clear search" hidden>&times;</button></div>';
                 html += '</div>';
-                html += '<input class="search-box" type="text" placeholder="Search games...">';
                 html += '<div class="count-note" id="count-' + tab + '"></div>';
                 bar.innerHTML = html;
                 bar.dataset.built = '1';
-                bar.querySelectorAll('[data-skill]').forEach(function (b) {
-                    b.addEventListener('click', function () {
-                        FILTERS[tab].skill = (FILTERS[tab].skill === b.dataset.skill && b.dataset.skill !== 'All') ? 'All' : b.dataset.skill;
-                        renderGames(tab);
-                    });
-                });
-                bar.querySelectorAll('[data-len]').forEach(function (b) {
-                    b.addEventListener('click', function () {
-                        var v = parseInt(b.dataset.len, 10);
-                        FILTERS[tab].len = (FILTERS[tab].len === v && v !== 0) ? 0 : v;
-                        renderGames(tab);
-                    });
+                const sortBox = bar.querySelector('.sort-box');
+                if (sortBox) sortBox.addEventListener('change', function () {
+                    FILTERS[tab].sort = sortBox.value; renderGames(tab);
                 });
                 const search = bar.querySelector('.search-box');
+                const clearBtn = bar.querySelector('.search-clear');
                 let searchTimer = null;
                 search.addEventListener('input', function () {
                     clearTimeout(searchTimer);
                     const v = search.value;
+                    if (clearBtn) clearBtn.hidden = !v;
                     searchTimer = setTimeout(function () { FILTERS[tab].q = v.toLowerCase(); renderGames(tab); }, 160);
                 });
+                if (clearBtn) clearBtn.addEventListener('click', function () {
+                    search.value = ''; clearBtn.hidden = true;
+                    FILTERS[tab].q = ''; renderGames(tab); search.focus();
+                });
             }
-            // sync chip highlight states + search value + count
-            bar.querySelectorAll('[data-skill]').forEach(function (b) {
-                const s = b.dataset.skill;
-                const on = (f.skill === s);
-                b.className = 'fchip' + (on ? ' on' + (s !== 'All' ? ' sk-c-' + s : '') : '');
-            });
-            bar.querySelectorAll('[data-len]').forEach(function (b) {
-                b.className = 'fchip' + ((f.len === parseInt(b.dataset.len, 10)) ? ' on' : '');
-            });
+            // sync search value
             const search = bar.querySelector('.search-box');
             if (search && document.activeElement !== search) search.value = f.q || '';
         }
@@ -687,6 +718,11 @@
                 const opts = { priority: 'low' };
                 if (romFetchCtl) opts.signal = romFetchCtl.signal;
                 fetch(rom, opts).catch(function () {});
+                // v15: patch-assembled hacks also need the shared SM64 base
+                // cartridge - warm it on the same intent signal.
+                if (/\.bps(?:\?|$)/i.test(rom)) {
+                    fetch('roms/patches/sm64-base.z64', { priority: 'low' }).catch(function () {});
+                }
             } catch (e) {}
         }
 
@@ -728,31 +764,21 @@
             setTimeout(start, 3000);
         }
 
-        function metaChips(game) {
-            let out = '';
-            if (game.skill) {
-                out += '<span class="sk-chip sk-' + game.skill + '">' + game.skill + '</span>';
-            }
-            if (game.hours) out += '<span class="len-label">' + game.hours + '</span>';
-            if (game.stars) out += '<span class="len-label">&middot; ' + game.stars + ' stars</span>';
-            return out || '<span class="len-label">no rating yet</span>';
-        }
-
         function createGameCard(game, index) {
             const card = document.createElement('div');
             card.className = 'game-card'; card.tabIndex = 0; card.dataset.index = index;
             const deleteBtn = game.isUser ? '<div class="delete-btn" data-del="' + game.id + '" title="Remove this game">&times;</div>' : '';
             let resumeBadge = '';
-            const gk = (game.isUser || game.romBlob) ? ('user:' + game.id) : ('rom:' + (game.rom || '').split('/').pop().replace(/\.(zip|z64|n64|v64|cdi|gdi|chd)$/i, ''));
+            const gk = (game.isUser || game.romBlob) ? ('user:' + game.id) : ('rom:' + (game.rom || '').split('/').pop().replace(/\.(zip|z64|n64|v64|cdi|gdi|chd|bps)$/i, ''));
             if (AUTO_STATE_INDEX[gk]) resumeBadge = '<div class="resume-badge" title="You have a resume point from ' + new Date(AUTO_STATE_INDEX[gk]).toLocaleString() + ' - the game loads right back where you left off">Resume</div>';
             const cover = game.cover || 'data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22180%22 height=%22180%22><rect fill=%22%230b0e15%22 width=%22180%22 height=%22180%22/><text x=%2290%22 y=%2290%22 fill=%22%23216cdf%22 font-size=%2240%22 text-anchor=%22middle%22 dominant-baseline=%22middle%22>Game</text></svg>';
-            const loading = (currentTab === 'og-roms' || currentTab === 'dreamcast') ? 'eager' : 'lazy';
+            const loading = (currentTab === 'og-roms') ? 'eager' : 'lazy';
             const dims = game.isUser ? '' : ' width="448" height="448"';
             card.innerHTML = `${deleteBtn}${resumeBadge}
                 <div class="game-cover"><img src="${cover}" alt="${game.title}" loading="${loading}" decoding="async"${dims}></div>
                 <div class="info-btn" title="Details">&#9432;</div>
                 <div class="play-hint">&#9654;</div>
-                <div class="game-overlay"><div class="game-title">${game.title}</div><div class="game-system">${game.system || 'Nintendo 64'}</div><div class="game-meta">${metaChips(game)}</div></div>`;
+                <div class="game-overlay"><div class="game-title">${game.title}</div><div class="game-system">${game.system || 'Nintendo 64'}</div></div>`;
             card.addEventListener('pointerenter', () => { prefetchRom(game); });
             card.addEventListener('focus', () => { prefetchRom(game); selectCard(index); });
             if (game.isUser) {
@@ -769,20 +795,35 @@
 
         function renderGames(tab) {
             if (tab !== 'your-games' && tab !== 'manage') renderFilterBar(tab);
-            const gridId = tab === 'og-roms' ? 'og-grid' : tab === 'rom-hacks' ? 'hacks-grid' : tab === 'dreamcast' ? 'dc-grid' : 'your-grid';
+            const gridId = tab === 'og-roms' ? 'og-grid' : tab === 'rom-hacks' ? 'hacks-grid' : 'your-grid';
             const grid = document.getElementById(gridId);
             if (!grid) return;
             grid.innerHTML = ''; cards = [];
             const games = getAllGames(tab);
-            visibleGames = (FILTERS[tab]) ? applyFilters(games, FILTERS[tab]) : games;
+            let visibleGames = (FILTERS[tab]) ? applyFilters(games, FILTERS[tab]) : games;
+            if (FILTERS[tab]) visibleGames = applySorting(visibleGames, FILTERS[tab].sort);
             const countEl = document.getElementById('count-' + tab);
-            if (countEl) countEl.textContent = visibleGames.length + ' of ' + games.length + ' games';
+            if (countEl) {
+                const f = FILTERS[tab];
+                const dirty = f && f.q;
+                countEl.innerHTML = visibleGames.length + ' of ' + games.length + ' games' +
+                    (dirty ? ' &middot; <a href="#" class="reset-link">reset</a>' : '');
+                const rl = countEl.querySelector('.reset-link');
+                if (rl) rl.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    f.q = '';
+                    const sb = document.getElementById('filters-' + tab).querySelector('.search-box');
+                    if (sb) sb.value = '';
+                    const cb = document.getElementById('filters-' + tab).querySelector('.search-clear');
+                    if (cb) cb.hidden = true;
+                    renderFilterBar(tab, true); renderGames(tab);
+                });
+            }
             if (visibleGames.length === 0) {
                 if (tab !== 'your-games') grid.innerHTML = '<div class="empty-state"><div class="icon">No games match those filters</div></div>';
                 return;
             }
             visibleGames.forEach((game, i) => { const card = createGameCard(game, i); grid.appendChild(card); cards.push(card); });
-            if (tab === 'dreamcast') renderByoGrid();
             selectCard(0);
         }
 
@@ -794,13 +835,12 @@
             document.getElementById('gm-cover').src = game.cover || '';
             document.getElementById('gm-title').textContent = game.title || '';
             document.getElementById('gm-system').textContent = game.system || 'Nintendo 64';
-            document.getElementById('gm-meta').innerHTML = metaChips(game);
             const r = document.getElementById('gm-review');
             if (game.desc) {
                 r.textContent = game.desc;
                 r.className = 'gm-review';
             } else {
-                r.textContent = 'No written review yet - the skill and length tags above are community-rated.';
+                r.textContent = 'No description yet.';
                 r.className = 'gm-review no-review';
             }
             m.hidden = false;
@@ -819,132 +859,7 @@
             if (e.key === 'Escape') closeInfoModal();
         });
 
-        // ===== BRING-YOUR-OWN GRID (Dreamcast classics, user-supplied dumps) =====
-        function renderByoGrid() {
-            const grid = document.getElementById('byo-grid');
-            if (!grid) return;
-            grid.innerHTML = '';
-            const owned = new Set(userGames['dreamcast'].map(g => g.title));
-            let shown = 0;
-            DC_BYO.forEach(function (tile) {
-                if (owned.has(tile.title)) return; // already added - it lives in the grid above
-                shown++;
-                const card = document.createElement('div');
-                card.className = 'byo-card'; card.tabIndex = 0;
-                card.innerHTML = `
-                    <img src="${tile.cover}" alt="${tile.title}" loading="lazy" decoding="async" width="448" height="448">
-                    <div class="info-btn" title="Details">&#9432;</div>
-                    <div class="byo-overlay">
-                        <div class="game-title">${tile.title}</div>
-                        <div class="game-system">Dreamcast</div>
-                        <div class="game-meta">${metaChips(tile)}</div>
-                        <div class="byo-cta">Add your own dump</div>
-                    </div>`;
-                card.querySelector('.info-btn').addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    openInfoModal(Object.assign({ system: 'Dreamcast' }, tile));
-                });
-                card.addEventListener('click', () => byoPick(tile, card));
-                card.addEventListener('keydown', (e) => { if (e.key === 'Enter') byoPick(tile, card); });
-                grid.appendChild(card);
-            });
-            if (shown === 0) grid.innerHTML = '';
-        }
-        function byoPick(tile, card) {
-            const input = document.createElement('input');
-            input.type = 'file';
-            input.accept = '.gdi,.chd,.cdi,.cue,.iso,.bin,.zip,.7z';
-            input.onchange = async () => {
-                const file = input.files[0];
-                if (!file) return;
-                const gameId = 'game_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-                const gameRecord = {
-                    id: gameId, title: tile.title, system: 'Dreamcast', category: 'dreamcast',
-                    cover: tile.cover, romBlob: file, romName: file.name, isUser: true,
-                    skill: tile.skill, hours: tile.hours, lb: tile.lb, desc: tile.desc,
-                    createdAt: Date.now()
-                };
-                try {
-                    await dbAdd(gameRecord);
-                    userGames['dreamcast'].push(gameRecord);
-                    if (card) { const b = document.createElement('div'); b.className = 'byo-added'; b.textContent = 'In Library'; card.appendChild(b); }
-                    renderGames('dreamcast'); renderGames('your-games');
-                } catch (err) { alert('Error saving game: ' + err.message); }
-            };
-            input.click();
-        }
 
-        // ===== BATCH BRING-YOUR-OWN (bulk import) =====
-        (function () {
-            const drop = document.getElementById('byo-batch');
-            const input = document.getElementById('byo-batch-input');
-            const result = document.getElementById('byo-result');
-            if (!drop || !input) return;
-            drop.addEventListener('click', () => input.click());
-            drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('dragover'); });
-            drop.addEventListener('dragleave', () => drop.classList.remove('dragover'));
-            drop.addEventListener('drop', (e) => {
-                e.preventDefault(); drop.classList.remove('dragover');
-                if (e.dataTransfer.files.length) handleBatch(Array.from(e.dataTransfer.files));
-            });
-            input.addEventListener('change', () => {
-                if (input.files.length) handleBatch(Array.from(input.files));
-                input.value = '';
-            });
-            function normalize(s) {
-                return s.toLowerCase().replace(/[_\-.\[\]()]/g, ' ').replace(/\s+/g, ' ').trim();
-            }
-            function matchByo(name) {
-                const n = normalize(name);
-                let best = null, bestScore = 0;
-                for (const t of DC_BYO) {
-                    const key = normalize(t.title.replace(/[^a-z0-9 ]/gi, ''));
-                    if (n.indexOf(key) !== -1 && key.length > bestScore) {
-                        best = t; bestScore = key.length;
-                    }
-                }
-                // fuzzy: every significant word of the title present in the filename
-                if (!best) {
-                    for (const t of DC_BYO) {
-                        const words = normalize(t.title).split(' ').filter(w => w.length > 3);
-                        if (words.length && words.every(w => n.indexOf(w) !== -1)) { best = t; break; }
-                    }
-                }
-                return best;
-            }
-            async function handleBatch(files) {
-                const lines = [];
-                let dc = 0, n64c = 0, matched = 0;
-                for (const file of files) {
-                    const ext = ((file.name.match(/\.[^.]+$/) || [''])[0]).toLowerCase();
-                    let system = 'Nintendo 64';
-                    if (['.cdi', '.gdi', '.chd', '.cue', '.iso', '.elf'].includes(ext)) system = 'Dreamcast';
-                    else if (['.zip', '.7z'].includes(ext)) system = (await sniffZipForDC(file)) ? 'Dreamcast' : 'Nintendo 64';
-                    const gameId = 'game_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-                    const rec = {
-                        id: gameId, title: file.name.replace(/\.[^.]+$/, ''), system: system,
-                        category: (system === 'Dreamcast') ? 'dreamcast' : 'rom-hacks',
-                        cover: null, romBlob: file, romName: file.name, isUser: true,
-                        createdAt: Date.now()
-                    };
-                    let note = '';
-                    if (system === 'Dreamcast') {
-                        const tile = matchByo(file.name);
-                        if (tile) {
-                            Object.assign(rec, { title: tile.title, cover: tile.cover, skill: tile.skill, hours: tile.hours, lb: tile.lb, desc: tile.desc });
-                            matched++; note = ' <span class="warn">\u2192 matched: ' + tile.title + '</span>';
-                        }
-                        dc++;
-                    } else { n64c++; }
-                    try { await dbAdd(rec); } catch (e) { lines.push('\u2716 error: ' + file.name); continue; }
-                    if (!userGames[rec.category]) userGames[rec.category] = [];
-                    userGames[rec.category].push(rec);
-                    lines.push('<b>+</b> ' + rec.title + note);
-                }
-                result.innerHTML = lines.join('<br>') + '<br><b>' + files.length + ' file(s) added</b> \u00b7 ' + dc + ' Dreamcast, ' + n64c + ' N64 \u00b7 ' + matched + ' auto-matched to a classic. Find them all under <b>Your Games</b>';
-                renderGames('your-games'); renderGames('dreamcast'); renderGames('rom-hacks');
-            }
-        })();
 
         function selectCard(index) {
             if (cards.length === 0) return;
@@ -959,10 +874,9 @@
         function playGame(game) {
             // v= cache-busts play.html for every visitor the moment a new
             // build ships (GitHub Pages serves it with a 10-minute max-age).
-            const v = 'full7';
+            const v = 'full8';
             if (game.isUser || game.romBlob) {
-                const sys = (game.system === 'Dreamcast') ? '&sys=dc' : '';
-                window.location.href = `play.html?v=${v}&usergame=${encodeURIComponent(game.id)}${sys}`;
+                window.location.href = `play.html?v=${v}&usergame=${encodeURIComponent(game.id)}`;
             } else {
                 window.location.href = `play.html?v=${v}&rom=${encodeURIComponent(game.rom)}&name=${encodeURIComponent(game.title)}`;
             }
@@ -1061,32 +975,8 @@
             window.removeEventListener('pointerdown', startPadProbe);
         }, { once: true });
 
-        /* ===== UPLOAD: auto system detection (v13) =====
-           Dreamcast ROMs are recognized by extension (.cdi/.gdi/.chd/.cue/
-           .iso/.elf) or, inside .zip/.7z files, by Dreamcast markers in the
-           archive (a SEGA SEGAKATANA IP.BIN header or .gdi/.cdi entries).
-           Detected Dreamcast uploads are filed into the Dreamcast library;
-           everything else stays an N64 game. */
-        function detectSystemByName(name) {
-            const n = (name || '').toLowerCase();
-            if (/\.(cdi|gdi|chd|cue|iso|elf)$/.test(n)) return 'dreamcast';
-            if (/\.(zip|7z)$/.test(n)) return 'zip';
-            return 'n64';
-        }
-        async function sniffZipForDC(file) {
-            try {
-                const head = file.slice(0, Math.min(file.size, 1024 * 1024));
-                const tail = file.slice(Math.max(0, file.size - 96 * 1024));
-                const buf = await Promise.all([head.arrayBuffer(), tail.arrayBuffer()]);
-                const dec = new TextDecoder('latin1');
-                const text = dec.decode(buf[0]) + dec.decode(buf[1]);
-                if (/SEGA SEGAKATANA|1ST_READ\.BIN|IP\.BIN/i.test(text)) return true;
-                if (/\.gdi|\.cdi/i.test(text)) return true;
-            } catch (e) {}
-            return false;
-        }
 
-        let iconFile = null, romFile = null, romSystem = 'n64';
+        let iconFile = null, romFile = null;
         function setupFileDrop(dropId, inputId, filenameId, callback) {
             const drop = document.getElementById(dropId);
             const input = document.getElementById(inputId);
@@ -1098,24 +988,15 @@
             input.addEventListener('change', () => { if (input.files.length > 0) { fnLabel.textContent = input.files[0].name; callback(input.files[0]); checkAddButton(); } });
         }
         setupFileDrop('icon-drop', 'icon-input', 'icon-filename', (file) => { iconFile = file; });
-        setupFileDrop('rom-drop', 'rom-input', 'rom-filename', async (file) => {
-            romFile = file;
-            romSystem = detectSystemByName(file.name);
-            if (romSystem === 'zip') romSystem = (await sniffZipForDC(file)) ? 'dreamcast' : 'n64';
-            const note = document.getElementById('dc-sys-note');
-            const cat = document.getElementById('game-category');
-            if (note) note.style.display = (romSystem === 'dreamcast') ? 'block' : 'none';
-            if (cat) cat.disabled = (romSystem === 'dreamcast');
-        });
+        setupFileDrop('rom-drop', 'rom-input', 'rom-filename', (file) => { romFile = file; });
         function checkAddButton() { const name = document.getElementById('game-name-input').value.trim(); document.getElementById('add-game-btn').disabled = !(name && iconFile && romFile); }
         document.getElementById('game-name-input').addEventListener('input', checkAddButton);
 
         document.getElementById('add-game-btn').addEventListener('click', async () => {
             const name = document.getElementById('game-name-input').value.trim();
             if (!name || !iconFile || !romFile) return;
-            let category = document.getElementById('game-category').value;
-            let system = 'Nintendo 64';
-            if (romSystem === 'dreamcast') { category = 'dreamcast'; system = 'Dreamcast'; }
+            const category = document.getElementById('game-category').value;
+            const system = 'Nintendo 64';
             const iconDataUrl = await new Promise(resolve => { const r = new FileReader(); r.onload = e => resolve(e.target.result); r.readAsDataURL(iconFile); });
             const gameId = 'game_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
             const gameRecord = {
@@ -1132,9 +1013,7 @@
                 document.getElementById('rom-filename').textContent = '';
                 document.getElementById('icon-input').value = '';
                 document.getElementById('rom-input').value = '';
-                document.getElementById('dc-sys-note').style.display = 'none';
-                document.getElementById('game-category').disabled = false;
-                iconFile = null; romFile = null; romSystem = 'n64';
+                iconFile = null; romFile = null;
                 checkAddButton();
                 renderGames('your-games'); renderGames(category);
                 alert('Game added successfully!');
@@ -1145,14 +1024,14 @@
             if (!confirm('Delete this game?')) return;
             await dbDelete(id);
             for (const cat of Object.keys(userGames)) userGames[cat] = userGames[cat].filter(g => g.id !== id);
-            renderGames('your-games'); renderGames('og-roms'); renderGames('rom-hacks'); renderGames('dreamcast');
+            renderGames('your-games'); renderGames('og-roms'); renderGames('rom-hacks');
             renderManageList();
         }
 
         function renderManageList() {
             const list = document.getElementById('manage-list');
             list.innerHTML = '';
-            const allUserGames = [...userGames['og-roms'], ...userGames['rom-hacks'], ...userGames['dreamcast']];
+            const allUserGames = [...userGames['og-roms'], ...userGames['rom-hacks']];
             if (allUserGames.length === 0) {
                 list.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim);">No user games to manage.</div>';
                 return;
@@ -1161,13 +1040,12 @@
                 const item = document.createElement('div');
                 item.className = 'manage-item';
                 const isHack = game.category === 'rom-hacks';
-                const isDC = game.category === 'dreamcast';
                 item.innerHTML = `
                     <img src="${game.cover || ''}" alt="${game.title}">
                     <div class="info">
                         <div class="name">${game.title}</div>
                         <div class="meta">
-                            <span class="tag ${isHack ? 'hack' : ''}${isDC ? 'dc' : ''}">${isHack ? 'Rom Hack' : isDC ? 'Dreamcast' : 'Base Game'}</span>
+                            <span class="tag ${isHack ? 'hack' : ''}">${isHack ? 'Rom Hack' : 'Base Game'}</span>
                             <span>${game.system || 'Nintendo 64'}</span>
                         </div>
                     </div>
@@ -1347,7 +1225,7 @@
             await KantasuSaves.deleteState(key);
             delete AUTO_STATE_INDEX[key.split('::state::')[0]];
             renderSavesList();
-            renderGames('og-roms'); renderGames('rom-hacks'); renderGames('dreamcast'); renderGames('your-games');
+            renderGames('og-roms'); renderGames('rom-hacks'); renderGames('your-games');
         }
 
         // Import a .sav file: auto-matches the game by filename, otherwise asks.
@@ -1396,7 +1274,7 @@
                 userGames[g.category].push(g);
             }
             await loadAutoStateIndex();
-            renderGames('og-roms'); renderGames('rom-hacks'); renderGames('dreamcast'); renderGames('your-games');
+            renderGames('og-roms'); renderGames('rom-hacks'); renderGames('your-games');
             renderSavesList();
             warmEmulatorAssets();
         }
