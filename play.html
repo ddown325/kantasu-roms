@@ -1431,12 +1431,9 @@
                 'sm64 last impact': 'p64',
                 // Mario Adventure 2 (1000-star Sonic Adventure 2 crossover):
                 // OGRE-renderer hack - VERIFIED black on GlideN64 (m64p,
-                // boot-watch matrix v18, both stock and tuned options) and
-                // needs ParaLLEl + the accurate software renderer (see
-                // GAME_GFX_OPTS below).
-                'mario adventure 2': 'p64',
-                // Mario Adventure 35: same OGRE engine family as MA2.
-                'mario adventure 35': 'p64',
+                // boot-watch matrix v18, both stock and tuned options). v19:
+                // engine-LOCKED to p64 (see ENGINE_LOCKS) + LLE RSP +
+                // Angrylion (see GAME_RSP_OPTS / GAME_RDP_OPTS).
                 // (v18: 'sm64 ocarina of time' REMOVED from this table -
                 // boot-watch matrix v18 VERIFIED it renders correctly on the
                 // bigrom GlideN64 core (video live in 17s, full brightness);
@@ -1620,7 +1617,33 @@
                     "banjo-kazooie nightbear before christmas": "m64p",
                     "banjo-kazooie the gruntch stole christmas": "m64p",
                     "banjo-kazooie stay at home": "m64p",
-                    "banjo-kazooie tooty adventure": "m64p"
+                    "banjo-kazooie tooty adventure": "m64p",
+                    // v19: the OGRE-renderer hack family (custom RSP
+                    // microcode - Mario Adventure 2 / 35, Last Impact,
+                    // MARIO64, ...). The m64p wasm core has NO LLE RSP
+                    // compiled in, so these hacks can NEVER render on m64p
+                    // (any settings) - verified by fps A/B (options reach
+                    // the core settings file but the plugin silently falls
+                    // back to GLideN64). They are locked to ParaLLEl with
+                    // Angrylion + cxd4 LLE RSP (the console-accurate path
+                    // - verified rendering Mario Adventure 2's 3D world at
+                    // full speed in the v19 boot matrix).
+                    "mario adventure 2": "p64",
+                    "mario adventure 35": "p64",
+                    "sm64 last impact": "p64",
+                    "escape from the jail definitive edition": "p64",
+                    "garfield desolation": "p64",
+                    "mario s typhoon folly": "p64",
+                    "mario's typhoon folly": "p64",
+                    "mario64": "p64",
+                    "sm64 melee": "p64",
+                    "super mario 4": "p64",
+                    "super mario _4": "p64",
+                    "super rpg mario 64 - a vanilla sm64 rpg-esque experience": "p64",
+                    "super rpg mario 64 a vanilla sm64 rpg esque experience": "p64",
+                    "the disaster of brainrot 2 walter s white wet wild adventure": "p64",
+                    "the disaster of brainrot 2 walter's white wet wild adventure": "p64",
+                    "tribal tropics": "p64"
             };
             var romPathClean0 = (typeof romUrl === 'string')
                 ? romUrl.split('?')[0]
@@ -2895,7 +2918,79 @@
                     window.__KANTASU_GFX = gfxDefault;
                 }
             }
-            // ===== v18 SETTINGS-FILE FIX (the defaultOptions dead zone) =====
+            // ===== v19: LLE RSP + ACCURATE RDP (per-hack + ?rsp/?rdp) =====
+            // The OGRE/F3DEX3 hack family (Mario Adventure 2 / 35, ... - custom
+            // RSP microcode) draws a BLACK WORLD with HUD only, on BOTH
+            // engines, whenever the RSP is HLE: the HLE RSP only implements
+            // the stock Nintendo microcodes, so the custom ucode never
+            // executes, no display list is ever produced - and NO gfx plugin
+            // can draw what the RSP never ran. That is why Angrylion alone
+            // (set since v18) never fixed them. The actual fix: run them with
+            // the LLE RSP (cxd4 interpreter; ParaLLEl RSP on m64p) so the
+            // real microcode executes, paired with the cycle-accurate
+            // Angrylion RDP (m64p: 'mupen64plus-rdp-plugin' = angrylion) or
+            // GLideN64 where it parses the produced ucode. Values verified
+            // against the core binaries this site ships:
+            //   m64p: rsp hle|parallel|cxd4   rdp gliden64|angrylion|parallel-rdp
+            //   p64:  rsp auto|hle|cxd4        gfx auto|glide64|gln64|rice|angrylion
+            // The v19 OGRE set: every RHDC 'plugin: OGRE' hack the site
+            // carries (Mario Adventure 2 / 35, Last Impact, MARIO64, ...).
+            // All of them get BOTH pieces: LLE RSP + Angrylion RDP. They
+            // are ALSO engine-locked to p64 (see ENGINE_LOCKS) because the
+            // m64p wasm build has no LLE RSP compiled in - on m64p these
+            // hacks are black no matter what options you set.
+            var GAME_RSP_OPTS = {
+                'mario adventure 2': 'cxd4',
+                'mario adventure 35': 'cxd4',
+                'sm64 last impact': 'cxd4',
+                'escape from the jail definitive edition': 'cxd4',
+                'garfield desolation': 'cxd4',
+                'mario s typhoon folly': 'cxd4',
+                'mario\'s typhoon folly': 'cxd4',
+                'mario64': 'cxd4',
+                'sm64 melee': 'cxd4',
+                'super mario 4': 'cxd4',
+                'super mario _4': 'cxd4',
+                'super rpg mario 64 - a vanilla sm64 rpg-esque experience': 'cxd4',
+                'super rpg mario 64 a vanilla sm64 rpg esque experience': 'cxd4',
+                'the disaster of brainrot 2 walter s white wet wild adventure': 'cxd4',
+                'the disaster of brainrot 2 walter\'s white wet wild adventure': 'cxd4',
+                'tribal tropics': 'cxd4'
+            };
+            var GAME_RDP_OPTS = {
+                'mario adventure 2': 'angrylion',
+                'mario adventure 35': 'angrylion',
+                'sm64 last impact': 'angrylion',
+                'escape from the jail definitive edition': 'angrylion',
+                'garfield desolation': 'angrylion',
+                'mario s typhoon folly': 'angrylion',
+                'mario\'s typhoon folly': 'angrylion',
+                'mario64': 'angrylion',
+                'sm64 melee': 'angrylion',
+                'super mario 4': 'angrylion',
+                'super mario _4': 'angrylion',
+                'super rpg mario 64 - a vanilla sm64 rpg-esque experience': 'angrylion',
+                'super rpg mario 64 a vanilla sm64 rpg esque experience': 'angrylion',
+                'the disaster of brainrot 2 walter s white wet wild adventure': 'angrylion',
+                'the disaster of brainrot 2 walter\'s white wet wild adventure': 'angrylion',
+                'tribal tropics': 'angrylion'
+            };
+            var rspP = (params.get('rsp') || tableGet(GAME_RSP_OPTS) || '').toLowerCase();
+            var rdpP = (params.get('rdp') || tableGet(GAME_RDP_OPTS) || '').toLowerCase();
+            if (rspP || rdpP) {
+                if (EMU === 'm64p') {
+                    if (rspP) EJS_defaultOptions['mupen64plus-rsp-plugin'] = rspP;
+                    if (rdpP) EJS_defaultOptions['mupen64plus-rdp-plugin'] = rdpP;
+                } else {
+                    if (rspP) EJS_defaultOptions['parallel-n64-rspplugin'] = rspP;
+                    // on p64 the RDP choice IS the gfx plugin choice
+                    if (rdpP && !EJS_defaultOptions['parallel-n64-gfxplugin'])
+                        EJS_defaultOptions['parallel-n64-gfxplugin'] = rdpP;
+                }
+                window.__KANTASU_RSP = rspP;
+                window.__KANTASU_RDP = rdpP;
+            }
+            // ===== v19 SETTINGS-FILE FIX (the defaultOptions dead zone) =====
             // EJS writes the core's settings file from getCoreSettings():
             // the saved localStorage record MERGED with defaultOptions - but
             // when no saved record exists yet (EVERY first-time visitor) it
@@ -2924,6 +3019,44 @@
                     }
                     if (Date.now() - t0 < 45000) setTimeout(poll, 120);
                 })();
+            })();
+
+            // ===== v19 RUNTIME VARIABLE BACKUP (setVariable) =====
+            // The same libretro path the emulator's own Settings menu uses:
+            // gameManager.setVariable(key, value) hands the option straight
+            // to the core's variable map. The settings FILE above is the
+            // primary channel, but some core builds read plugins from the
+            // runtime variables only - so the per-hack rsp/rdp/gfx choices
+            // are re-applied through BOTH channels the moment the
+            // gameManager exists (before the ROM is handed to the core).
+            (function () {
+                function applyVars() {
+                    try {
+                        var gm = window.EJS_emulator && window.EJS_emulator.gameManager;
+                        if (!gm || typeof gm.setVariable !== 'function') return false;
+                        var d = window.EJS_defaultOptions || {};
+                        var n = 0;
+                        if (window.__KANTASU_EMU === 'm64p') {
+                            if (d['mupen64plus-rsp-plugin']) { gm.setVariable('mupen64plus-rsp-plugin', d['mupen64plus-rsp-plugin']); n++; }
+                            if (d['mupen64plus-rdp-plugin']) { gm.setVariable('mupen64plus-rdp-plugin', d['mupen64plus-rdp-plugin']); n++; }
+                        } else {
+                            if (d['parallel-n64-rspplugin']) { gm.setVariable('parallel-n64-rspplugin', d['parallel-n64-rspplugin']); n++; }
+                            if (d['parallel-n64-gfxplugin']) { gm.setVariable('parallel-n64-gfxplugin', d['parallel-n64-gfxplugin']); n++; }
+                        }
+                        window.__KANTASU_VARS_SET = n;
+                        return true;
+                    } catch (e) {
+                        window.__KANTASU_VARS_ERR = String(e);
+                        return true;
+                    }
+                }
+                if (!applyVars()) {
+                    var tv0 = Date.now();
+                    (function pollVars() {
+                        if (applyVars() || Date.now() - tv0 > 90000) return;
+                        setTimeout(pollVars, 60);
+                    })();
+                }
             })();
 
             // ===== ICON-BURST CAPTURE (?burst=1) =====
