@@ -23,8 +23,7 @@
     <link rel="preload" as="script" href="data/loader.js?v=v10">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        /* v13 theme: re-dream palette - deep space navy, Dreamcast blue,
-           swirl orange for hover/active (matches the launcher). */
+        /* theme: deep space navy + blue, orange hover/active. */
         :root {
             --bg-primary: #01070f; --bg-secondary: #08090c; --accent: #216cdf;
             --text-primary: #ffffff; --text-secondary: #8795a6; --border: #151619;
@@ -109,7 +108,7 @@
             <div class="game-name" id="game-name">Loading...</div>
         </div>
         <div class="nav-right">
-            <span class="status-badge" id="fps-badge" title="Emulated frames per second (full speed is 60 on Dreamcast, 20-30 on N64 depending on the game)">-- fps</span>
+            <span class="status-badge" id="fps-badge" title="Emulated frames per second (full speed is 20-30 on N64 depending on the game)">-- fps</span>
             <span class="status-badge" id="thread-badge" title="MT = multi-threaded emulation (SharedArrayBuffer active). ST = single-threaded fallback - try Chrome/Edge or a hard refresh.">…</span>
             <button class="perf-badge" id="engine-toggle" title="Switch the emulator engine. GlideN64 (Mupen64Plus-Next) is the default - best graphics. ParaLLEl N64 is the compatibility engine: 8MB Expansion Pak enabled + Glide64, which some rom hacks REQUIRE (broken graphics/freezes otherwise). Also try it if a game runs slowly. Reloads the game.">Engine: …</button>
             <span id="save-badge" class="pending" title="Persistent save status - your in-game saves AND your exact position (auto-resume state) are backed up to a dedicated database every 20-30 seconds and on page close. Reload and you resume exactly where you left off. Click to back up now">save: …</span>
@@ -154,8 +153,8 @@
          first visit, then the flag in sessionStorage stops further reloads. -->
     <script>
     // ?gldebug=1: capture every WebGL shader/program info log into
-    // window.__glErrors - the diagnostic that named the Dreamcast core's
-    // GLSL dialect bug. Zero cost when the param is absent.
+    // window.__glErrors - WebGL shader/program info-log capture used to
+    // debug core GLSL issues. Zero cost when the param is absent.
     if (new URLSearchParams(window.location.search).get('gldebug') === '1') {
         window.__glErrors = [];
         (function () {
@@ -180,7 +179,12 @@
     <!-- saves.js: persistent save layer - mirrors in-game saves + save states
          into a dedicated IndexedDB (kantasu_saves_db) that survives emulator
          cache clears, IDBFS lockups, and unflushed tab closes. -->
-    <script src="saves.js"></script>
+    <script src="saves.js?v=v15"></script>
+    <!-- bps-patch.js: in-browser BPS patcher (verified port of the flips
+         'floating' varint reference). Used to assemble rom-hack games from
+         the site's own SM64 cartridge + each author's patch file, so hacks
+         ship as small patches instead of full prebuilt ROMs. -->
+    <script src="bps-patch.js?v=v15"></script>
     <script type="text/javascript">
         // ===== INDEXEDDB (for user-uploaded ROMs) =====
         const DB_NAME = 'kantasu_roms_db';
@@ -553,6 +557,38 @@
                 if (romUrl && !romUrl.match(/^https?:\/\//)) {
                     romUrl = new URL(romUrl, window.location.href).href;
                 }
+                // ===== v15: BPS PATCH GAMES =====
+                // A rom-hack entry whose rom param points at a .bps patch
+                // (roms/patches/<slug>.bps) is assembled IN THE BROWSER:
+                // fetch the site's own Super Mario 64 (US) cartridge once,
+                // fetch the author's patch, apply it with KantasuBPS (byte-
+                // exact, CRC32-verified in-file), and hand the engine the
+                // result as a clean-named File - the proven upload path
+                // since v7. Each hack costs a few MB of hosting instead of
+                // a full prebuilt ROM, and the base cartridge is shared by
+                // every hack on the site and cached by the browser.
+                if (typeof romUrl === 'string' && /\.bps(?:\?|$)/i.test(romUrl)) {
+                    var patchTitle = gameName || 'Patched Game';
+                    var nmEl = document.getElementById('game-name');
+                    if (nmEl) nmEl.textContent = 'Assembling ' + patchTitle + ' from its patch\u2026';
+                    try {
+                        var bResp = await fetch(new URL('roms/patches/sm64-base.z64', document.baseURI).href);
+                        if (!bResp.ok) throw new Error('base ROM HTTP ' + bResp.status);
+                        var pResp = await fetch(romUrl);
+                        if (!pResp.ok) throw new Error('patch HTTP ' + pResp.status);
+                        var baseBytes = new Uint8Array(await bResp.arrayBuffer());
+                        var patchBytes = new Uint8Array(await pResp.arrayBuffer());
+                        if (!window.KantasuBPS) throw new Error('patcher unavailable');
+                        var patched = window.KantasuBPS.apply(baseBytes, patchBytes);
+                        window.__KANTASU_PATCHED = true; // -> bigrom core routing below
+                        var fileSafe = (patchTitle || 'game').replace(/[\\/:*?"<>|]+/g, '').trim() || 'game';
+                        romUrl = new File([patched], fileSafe + '.z64', { type: 'application/octet-stream' });
+                    } catch (e) {
+                        alert('Could not assemble this rom hack: ' + e.message);
+                        window.location.href = 'index.html';
+                        return;
+                    }
+                }
                 // v8 FIX (ROM cache-busting): a '?v=' query on a repo ROM URL
                 // busts the HTTP + EJS IndexedDB caches when a zip's bytes
                 // change on the server, but the engine's extension sniffing
@@ -598,34 +634,6 @@
             var gameLower = gameName.toLowerCase();
 
             // ===== DEFAULT CONTROLLER MAPPINGS =====
-            // v13: Dreamcast games get their own scheme. The flycast core
-            // maps the STANDARD libretro joypad ids to the DC pad:
-            //   id 0=B, 1=Y, 3=Start, 4-7=D-Pad, 8=A, 9=X, 10=L, 11=R,
-            //   16-19=analog stick. Keyboard layout matches the site's N64
-            //   style: WASD stick, Z/X/C/V face buttons (A/B/X/Y), Q/E
-            //   triggers, Enter start, arrows D-pad.
-            if (SYSTEM === 'dc') {
-                window.EJS_defaultControls = {
-                    0: {
-                        0:  { value: 'x',           value2: 'BUTTON_2' },           // DC B
-                        1:  { value: 'v',           value2: 'BUTTON_4' },           // DC Y
-                        3:  { value: 'enter',       value2: 'START' },              // Start
-                        4:  { value: 'up arrow',    value2: 'DPAD_UP' },            // D-Pad Up
-                        5:  { value: 'down arrow',  value2: 'DPAD_DOWN' },          // D-Pad Down
-                        6:  { value: 'left arrow',  value2: 'DPAD_LEFT' },          // D-Pad Left
-                        7:  { value: 'right arrow', value2: 'DPAD_RIGHT' },        // D-Pad Right
-                        8:  { value: 'z',           value2: 'BUTTON_1' },           // DC A (jump/action)
-                        9:  { value: 'c',           value2: 'BUTTON_3' },           // DC X
-                        10: { value: 'q',           value2: 'LEFT_TOP_SHOULDER' },  // L trigger
-                        11: { value: 'e',           value2: 'RIGHT_TOP_SHOULDER' }, // R trigger
-                        16: { value: 'd', value2: 'LEFT_STICK_X:+1' },            // Stick Right
-                        17: { value: 'a', value2: 'LEFT_STICK_X:-1' },            // Stick Left
-                        18: { value: 's', value2: 'LEFT_STICK_Y:+1' },            // Stick Down
-                        19: { value: 'w', value2: 'LEFT_STICK_Y:-1' }             // Stick Up
-                    },
-                    1: {}, 2: {}, 3: {}
-                };
-            } else
             // v12.1: the SM64 scheme (WASD movement + Z/X/C buttons + IJKL
             // camera + Q/E + Enter) is now the DEFAULT for every SM64-based
             // rom hack in the library - not just hacks whose title happens
@@ -653,10 +661,7 @@
             var isZelda = gameLower.includes('zelda') || gameLower.includes('ocarina') || gameLower.includes('majora');
             var isPoke = gameLower.includes('pokemon');
             var isSM64Title = gameLower.includes('mario 64') || gameLower.includes('sm64') || gameLower.includes('super mario');
-            // N64-only chain: Dreamcast games already got their scheme above
-            // (SYSTEM === 'dc' branch) - the title-based N64 schemes must
-            // never overwrite it, so the whole chain is gated on n64.
-            var isSM64 = (SYSTEM !== 'dc') && (isSM64Title || (!isBanjo && !isZelda && !isPoke));
+            var isSM64 = isSM64Title || (!isBanjo && !isZelda && !isPoke);
             if (isSM64) {
                 // SM64 Controls:
                 // A Button (Jump): C
@@ -910,13 +915,12 @@
             // slots for the same game:
             //   m64p (GlideN64): auto slot 0,   manual slot 1
             //   p64  (ParaLLEl): auto slot 100, manual slot 101
-            //   fly  (Flycast):  auto slot 200, manual slot 201
             // Switching engines no longer discards a resume point: play SM64
             // on GlideN64, switch to ParaLLEl (fresh boot there, SRAM carries
             // over - in-game saves are engine-independent), switch back to
             // GlideN64 and the exact resume point is still waiting.
-            var AUTO_SLOTS = { m64p: 0, p64: 100, fly: 200 };
-            var MANUAL_SLOTS = { m64p: 1, p64: 101, fly: 201 };
+            var AUTO_SLOTS = { m64p: 0, p64: 100 };
+            var MANUAL_SLOTS = { m64p: 1, p64: 101 };
             var AUTO_SLOT = AUTO_SLOTS[EMU] || 0;       // this engine's auto slot
             var MANUAL_SLOT = MANUAL_SLOTS[EMU] || 1;    // this engine's manual slot
             var autoStateTimer = null;
@@ -976,7 +980,7 @@
             function startFresh() {
                 if (!SAVE_KEY || !window.KantasuSaves) { location.reload(); return; }
                 try {
-                    var slots = [AUTO_SLOTS.m64p, AUTO_SLOTS.p64, AUTO_SLOTS.fly];
+                    var slots = [AUTO_SLOTS.m64p, AUTO_SLOTS.p64];
                     Promise.all(slots.map(function (sl) {
                         return KantasuSaves.deleteState(KantasuSaves.stateKey(SAVE_KEY, sl)).catch(function () {});
                     })).then(function () {
@@ -1234,26 +1238,9 @@
             // ===== EMULATOR CONFIG =====
             EJS_player = '#game';
 
-            // ===== SYSTEM DETECTION (v13: Dreamcast support) =====
-            // The site now runs TWO consoles: Nintendo 64 (mupen64plus_next +
-            // parallel_n64 cores) and Sega Dreamcast (the flycast core,
-            // built for EmulatorJS in v13 with HLE BIOS - no BIOS download
-            // required). Detection order: explicit ?sys= param, then the
-            // rom path (/dc-roms/ folder), then the rom FILE EXTENSION
-            // (.cdi/.gdi/.chd/.cue/.iso/.elf - covers uploads too).
-            var SYSTEM = (function () {
-                var p = (params.get('sys') || '').toLowerCase();
-                if (p === 'dc' || p === 'dreamcast') return 'dc';
-                var raw = (typeof romUrl === 'string')
-                    ? romUrl.split('?')[0]
-                    : ((romUrl && typeof romUrl.name === 'string') ? romUrl.name : '');
-                raw = raw.toLowerCase();
-                if (raw.indexOf('/dc-roms/') !== -1 || raw.indexOf('dc-roms') === 0) return 'dc';
-                if (/\.(cdi|gdi|chd|cue|iso|elf|bin)(\?|$)/.test(raw) && raw.indexOf('dreamcast') !== -1) return 'dc';
-                if (/\.(cdi|gdi)(\?|$)/.test(raw)) return 'dc'; // .cdi/.gdi are Dreamcast-only formats
-                return 'n64';
-            })();
-            window.__KANTASU_SYSTEM = SYSTEM;
+            // ===== SYSTEM =====
+            // v16: Nintendo 64 only (mupen64plus_next + parallel_n64).
+            var SYSTEM = 'n64';
 
             // ===== EMULATOR ENGINE SELECTION (v12: the RIGHT core per game) =====
             // The site ships TWO N64 cores now. Different rom hacks are broken
@@ -1268,8 +1255,7 @@
             // broken on an engine can no longer be switched to it).
             var CORE_INFO = {
                 m64p: { id: 'mupen64plus_next', tag: '43:m64n', short: 'GlideN64', name: 'Mupen64Plus-Next (GlideN64)' },
-                p64:  { id: 'parallel_n64',     tag: '43:p64',  short: 'ParaLLEl', name: 'ParaLLEl N64 (Glide64)' },
-                fly:  { id: 'flycast',          tag: 'fly:v1',  short: 'Flycast',  name: 'Flycast (Dreamcast)' }
+                p64:  { id: 'parallel_n64',     tag: '43:p64',  short: 'ParaLLEl', name: 'ParaLLEl N64 (Glide64)' }
             };
             // Games BROKEN on their default engine -> routed to the other
             // one at launch. Keyed by clean rom basename, lowercase,
@@ -1292,8 +1278,93 @@
             //   - 'sm64 last impact': broken on GlideN64 (black screen + core
             //     crash) - locked to ParaLLEl.
             var ENGINE_LOCKS = {
+                // 'super mario 64' (the OG rom): renders at 1/4 screen size
+                // on ParaLLEl N64 (the classic ParaLLEl resync/letterbox
+                // bug this site's first watchdog was built around) - locked
+                // to GlideN64, where it is flawless.
                 'super mario 64': 'm64p',
-                'sm64 last impact': 'p64'
+                // 'sm64 last impact': broken on GlideN64 (black screen + core
+                // crash) - locked to ParaLLEl.
+                'sm64 last impact': 'p64',
+                // v15: patch-assembled rom hacks larger than 48 MiB are
+                // locked to the bigrom GlideN64 core - ParaLLEl on this site
+                // has no bigrom variant and the 64 MiB cart class is
+                // exactly where engines break.
+                    "another generic kaizo level": "m64p",
+                    "bob-omb village": "m64p",
+                    "bonnibel bubblegum demo": "m64p",
+                    "bowser course rush": "m64p",
+                    "bowser's big bake": "m64p",
+                    "c-up boost challenge": "m64p",
+                    "christmas factory": "m64p",
+                    "city in the sky 64": "m64p",
+                    "demon run 64": "m64p",
+                    "desert mario 64 2 (desert bus 2)": "m64p",
+                    "devastated forest": "m64p",
+                    "extreme desert bus 2 half a bus 64": "m64p",
+                    "fangame marathon 2023 singlestar tournament": "m64p",
+                    "golden rings of autumn": "m64p",
+                    "grandpa breaks out of the retirement home and yearns for kaizo 64": "m64p",
+                    "hi im daisy 64": "m64p",
+                    "halloween at boo's": "m64p",
+                    "jolly roger reimagined": "m64p",
+                    "king boo's revenge 2": "m64p",
+                    "king boo's revenge x": "m64p",
+                    "kirby's kitchen": "m64p",
+                    "koopa beach (single level)": "m64p",
+                    "little dimension": "m64p",
+                    "luigi is really real": "m64p",
+                    "luigi and the forest ruins rebooted": "m64p",
+                    "luigi's mansion 64.5 [easy mode]": "m64p",
+                    "luigi's mansion 64.5 [super player mode]": "m64p",
+                    "luigi's mansion 74 (demo)": "m64p",
+                    "mario party 64": "m64p",
+                    "mario and the mirror temple": "m64p",
+                    "mario and the mystic purple stars": "m64p",
+                    "mario's house of horror": "m64p",
+                    "minesweeper expert edition": "m64p",
+                    "mushroom impossible": "m64p",
+                    "nice of doom demo": "m64p",
+                    "on ice 64": "m64p",
+                    "purple poison paradise": "m64p",
+                    "puzzlebox 64": "m64p",
+                    "sm64 green demon challenge (ingoh version)": "m64p",
+                    "sm64 halloween mayhem": "m64p",
+                    "sm64 multiplayer": "m64p",
+                    "sm64 paradise island": "m64p",
+                    "sm64 royal legacy": "m64p",
+                    "sm64 star voyage": "m64p",
+                    "sm64 the dark green stars": "m64p",
+                    "sanoj's aventur alpha redone": "m64p",
+                    "seaside village": "m64p",
+                    "serium's silly christmas 2024 - return of the bleh": "m64p",
+                    "simpleflips's mansion": "m64p",
+                    "smashma halloween": "m64p",
+                    "snowman's land remade": "m64p",
+                    "snowstorm avalanche": "m64p",
+                    "snowy nightsky": "m64p",
+                    "snowy wonderland": "m64p",
+                    "spooky flying castle": "m64p",
+                    "star revenge 2 act 1 to the moon": "m64p",
+                    "star revenge 2.5 remnant of doom": "m64p",
+                    "star revenge 7 park of time": "m64p",
+                    "summer mixhack 2021": "m64p",
+                    "super memey christmas 2026": "m64p",
+                    "super spooky 64": "m64p",
+                    "super spooky mario 666 [2019 demo]": "m64p",
+                    "trolllab": "m64p",
+                    "the hidden temple": "m64p",
+                    "tower of delight": "m64p",
+                    "troll mansion": "m64p",
+                    "ultra jump mania - simpleflip island": "m64p",
+                    "verycat adventure": "m64p",
+                    "wsrm2024 kaizo tournament": "m64p",
+                    "wario's farm": "m64p",
+                    "warped worlds his personalized copy - anniversary edition": "m64p",
+                    "yoshi's adventure 96 puzzles for yoshis": "m64p",
+                    "ztar attack 3 - dimensional panic": "m64p",
+                    "ztar attack rebooted hint arts": "m64p",
+                    "ztar's dream": "m64p",
             };
             var romPathClean0 = (typeof romUrl === 'string')
                 ? romUrl.split('?')[0]
@@ -1310,14 +1381,14 @@
             // the raw key and the hyphen/underscore-normalized one, or the
             // SM64 lock silently never engaged (the 1/4-screen ParaLLEl bug
             // stayed reachable).
-            var ROM_KEY_NORM = ROM_KEY_LC.replace(/[-_]+/g, ' ');
+            var ROM_KEY_NORM = ROM_KEY_LC.replace(/[-_]+/g, ' ').replace(/:/g, ' ')
+                .replace(/\s+/g, ' ').trim();
             function tableGet(tbl) {
                 return tbl[ROM_KEY_LC] || tbl[ROM_KEY_NORM];
             }
-            var EMU = (SYSTEM === 'dc') ? 'fly' : 'm64p';
+            var EMU = 'm64p';
             var ENGINE_LOCK = null; // set when this game is locked to one engine
             (function () {
-                if (SYSTEM === 'dc') return; // flycast is the only Dreamcast engine
                 if (tableGet(ENGINE_LOCKS)) {
                     // v13: a locked game ignores ?core= overrides, saved prefs
                     // AND the routing table - the lock always wins. A stale
@@ -1353,14 +1424,14 @@
                 try { return parseInt(localStorage.getItem(engineFailKey(engine)) || '0', 10) || 0; } catch (e) { return 0; }
             }
             function markEngineFail(engine) {
-                if (SYSTEM === 'dc' || !engine) return;
+                if (!engine) return;
                 try { localStorage.setItem(engineFailKey(engine), String(engineFailCount(engine) + 1)); } catch (e) {}
             }
             function clearEngineFails(engine) {
                 try { localStorage.removeItem(engineFailKey(engine)); } catch (e) {}
             }
             (function () {
-                if (SYSTEM === 'dc' || ENGINE_LOCK) return;
+                if (ENGINE_LOCK) return;
                 if (engineFailCount(EMU) >= 2) {
                     var alt = (EMU === 'm64p') ? 'p64' : 'm64p';
                     if (engineFailCount(alt) < 2) {
@@ -1439,6 +1510,12 @@
             if (romLower.indexOf('/rom-hacks/') !== -1) {
                 isBigRom = true;
             }
+            // v15: patch-assembled hacks hand the engine a File named after
+            // the game (no /rom-hacks/ path), so flag them here - every one
+            // of them is a rom hack and takes the bigrom route.
+            if (window.__KANTASU_PATCHED) {
+                isBigRom = true;
+            }
             try {
                 if (!isBigRom && typeof Blob !== 'undefined' &&
                     romUrl instanceof Blob && romUrl.size > 56000000) {
@@ -1461,21 +1538,6 @@
             var p64MtUrl = EJS_pathtodata + 'cores/parallel_n64-thread-wasm.data?v=' + P64_VER;
             var p64LegSt = EJS_pathtodata + 'cores/parallel_n64-legacy-wasm.data?v=' + P64_VER;
             var p64LegMt = EJS_pathtodata + 'cores/parallel_n64-thread-legacy-wasm.data?v=' + P64_VER;
-            // v13: Flycast (Sega Dreamcast) core - built from libretro/flycast
-            // for this site's EmulatorJS 4.3 engine (same .data package format,
-            // core.json inside declares the Dreamcast file extensions and the
-            // HLE-BIOS default, so no BIOS download is ever needed).
-            // v13.1: BOTH core slots are pinned to the verified
-            // single-threaded build. It boots + renders clean (link is
-            // ERROR_ON_UNDEFINED_SYMBOLS=1-verified, no unresolved wasm
-            // imports), has no pthread-pool to deadlock, and works on every
-            // browser incl. Safari. The threaded build exists in the build
-            // tree but wedged in headless testing - re-verify on real GPU
-            // hardware before shipping it. EJS loads whichever key it asks
-            // for; both resolve to the same safe bytes.
-            var FLY_VER = 'flyv3';
-            var flyStUrl = EJS_pathtodata + 'cores/flycast-wasm.data?v=' + FLY_VER;
-            var flyMtUrl = flyStUrl; // pinned to the verified ST build (see above)
             window.EJS_paths = {
                 'mupen64plus_next-thread-wasm.data': coreMtUrl,
                 'mupen64plus_next-wasm.data': coreStUrl,
@@ -1483,8 +1545,6 @@
                 'parallel_n64-thread-wasm.data': p64MtUrl,
                 'parallel_n64-legacy-wasm.data': p64LegSt,
                 'parallel_n64-thread-legacy-wasm.data': p64LegMt,
-                'flycast-wasm.data': flyStUrl,
-                'flycast-thread-wasm.data': flyMtUrl,
                 'extract7z.js': EJS_pathtodata + 'compression/extract7z.js?v=' + ASSET_VER,
                 'extractzip.js': EJS_pathtodata + 'compression/extractzip.js?v=' + ASSET_VER
             };
@@ -1593,9 +1653,7 @@
                     // core (version-busted absolute), so the cache key matches.
                     var coreUrl = (EMU === 'p64')
                         ? (window.EJS_threads ? p64MtUrl : p64StUrl)
-                        : (EMU === 'fly')
-                            ? (window.EJS_threads ? flyMtUrl : flyStUrl)
-                            : (window.EJS_threads ? coreMtUrl : coreStUrl);
+                        : (window.EJS_threads ? coreMtUrl : coreStUrl);
                     ejsCacheHas(coreUrl).then(function (hit) {
                         if (!hit) fetch(coreUrl, { priority: 'high' }).catch(function () {});
                     });
@@ -1625,14 +1683,11 @@
             // Engine switch button: cycles GlideN64 <-> ParaLLEl for THIS
             // game (persisted per game; the ?core= URL param is kept in
             // sync so a reload after the toggle keeps the same engine).
-            // v13: DISABLED for engine-locked games (verified broken on the
-            // other engine - the player can't switch into a broken state),
-            // and hidden entirely for Dreamcast (one engine: Flycast).
+            // DISABLED for engine-locked games (verified broken on the
+            // other engine - the player can't switch into a broken state).
             var engineBtn = document.getElementById('engine-toggle');
             if (engineBtn) {
-                if (SYSTEM === 'dc') {
-                    engineBtn.style.display = 'none'; // Flycast is the only DC engine
-                } else if (ENGINE_LOCK) {
+                if (ENGINE_LOCK) {
                     engineBtn.disabled = true;
                     engineBtn.style.opacity = '0.45';
                     engineBtn.style.cursor = 'not-allowed';
@@ -2001,11 +2056,10 @@
                     } catch (e) {}
                 }
                 // Live fps readout from the core's own frame counter.
-                // v13: the "full speed" threshold is per-system - Dreamcast
-                // runs at 60 (NTSC) / 50 (PAL), N64 at 20-30 depending on
-                // the game. The badge goes green only at that system's
+                // The "full speed" threshold: N64 games run at 20-30 fps
+                // depending on the game. The badge goes green only at the
                 // target so a real drop is always visible.
-                var FPS_TARGET = (SYSTEM === 'dc') ? 57 : 19; // ~5% tolerance below nominal
+                var FPS_TARGET = 19; // ~5% tolerance below nominal
                 var lastFrame = null, lastTime = null;
                 setInterval(function () {
                     checkHeap();
@@ -2300,7 +2354,7 @@
                 // later resumes normally.
                 if (params.get('fresh') === '1' && SAVE_KEY && window.KantasuSaves) {
                     try {
-                        [AUTO_SLOTS.m64p, AUTO_SLOTS.p64, AUTO_SLOTS.fly].forEach(function (sl) {
+                        [AUTO_SLOTS.m64p, AUTO_SLOTS.p64].forEach(function (sl) {
                             KantasuSaves.deleteState(KantasuSaves.stateKey(SAVE_KEY, sl)).catch(function () {});
                         });
                         var cleanUrl = new URL(window.location.href);
@@ -2540,40 +2594,7 @@
                 'parallel-n64-vcache-vbo': 'enabled',
                 'parallel-n64-filtering': 'automatic'
             };
-            // v13: Flycast (Sega Dreamcast) core options. Tuned for constant
-            // full speed (DC native = 60 fps NTSC / 50 PAL):
-            //   - HLE BIOS (reios): boots WITHOUT any BIOS download
-            //   - native 480p internal resolution (no upscale tax)
-            //   - fast GD-ROM loading (short boot, no fake hitching)
-            //   - auto frame skip available in the settings menu if a weak
-            //     GPU still dips (off by default - full quality)
-            //   - HLE audio (the AICA DSP in HLE) + per-game VMU saves on
-            // v13.1: threaded rendering is OFF until the threaded Flycast core
-            // ships (both core slots are pinned to the verified single-
-            // threaded build). On the ST core it spawned a worker that could
-            // never be scheduled, hard-freezing the tab right at game start.
-            var FLYCAST_OPTS = {
-                'reicast_system': 'dreamcast',
-                // HLE BIOS - no dc_boot.bin/dc_flash.bin download ever needed
-                'reicast_use_real_bios': 'disabled',
-                'reicast_threaded_rendering': 'disabled',
-                // Native resolution = the full-speed path
-                'reicast_internal_resolution': '480p',
-                // Faster disc loading without breaking games
-                'reicast_gdrom_fast_loading': 'enabled',
-                // Full frames by default; players on weak GPUs can raise
-                // frame skip from the emulator settings menu.
-                'reicast_frame_skipping': 'disabled',
-                // HLE emulation of Katana SDK routines = same results, less
-                // host CPU (a real speed win for browser WASM)
-                'reicast_hle_emulation': 'enabled',
-                'reicast_region': 'Default',
-                'reicast_language': 'Default',
-                // Analog stick deadzone matchs the N64 defaults
-                'reicast_analog_stick_deadzone': '15%',
-                'reicast_trigger_deadzone': '0%'
-            };
-            EJS_defaultOptions = (EMU === 'p64') ? P64_OPTS : (EMU === 'fly') ? FLYCAST_OPTS : M64P_OPTS;
+            EJS_defaultOptions = (EMU === 'p64') ? P64_OPTS : M64P_OPTS;
             // Force the MODERN (WebGL2) core build for whichever engine is
             // active. EmulatorJS 4.3 has a bug where the core-report JSON
             // (which carries defaultWebGL2 flags) is never parsed
