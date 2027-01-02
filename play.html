@@ -129,7 +129,7 @@
         <div class="panel">
             <h2 id="boot-title">This game is taking a while to load</h2>
             <p id="boot-desc">If it never finishes, one of the options below will almost always fix it. Safe Mode switches to the single-threaded emulator core (no worker threads) - slightly lower performance, but loads on every browser.</p>
-            <div class="phase" id="boot-phase">Loading\u2026</div>
+            <div class="phase" id="boot-phase">Loading…</div>
             <div class="errors" id="boot-errors" style="display:none"></div>
             <div class="btns">
                 <button class="primary" id="boot-safe">Safe Mode + Retry</button>
@@ -638,6 +638,17 @@
                     try {
                         if (nmEl) nmEl.textContent = 'Assembling ' + patchTitle + '\u2026';
                         var baseBytes = null;
+                        // v20 BOOT OPTIMIZATION: start the PATCH download
+                        // first, then fetch the base cartridge while it is in
+                        // flight. The two files are the biggest part of boot
+                        // for the 300+ browser-assembled hacks (patch up to
+                        // ~30MB, base 8-32MB) and were strictly serial
+                        // before - this overlaps them and cuts one full
+                        // download of wall-clock off every launch.
+                        var pRespPromise = fetch(romUrl);
+                        // if the base fetch throws first, the patch promise
+                        // must not surface as an unhandled rejection
+                        pRespPromise.catch(function () {});
                         if (baseId === 'oot10') {
                             baseBytes = await kbGetOot10Base();
                             if (!baseBytes) {
@@ -701,7 +712,7 @@
                             if (!bResp.ok) throw new Error('base ROM HTTP ' + bResp.status);
                             baseBytes = new Uint8Array(await bResp.arrayBuffer());
                         }
-                        var pResp = await fetch(romUrl);
+                        var pResp = await pRespPromise;
                         if (!pResp.ok) throw new Error('patch HTTP ' + pResp.status);
                         var patchBytes = new Uint8Array(await pResp.arrayBuffer());
                         if (/\.bps\.gz/i.test(romUrl.split('?')[0])) patchBytes = await kbGunzip(patchBytes);
@@ -1434,11 +1445,28 @@
                 // boot-watch matrix v18, both stock and tuned options). v19:
                 // engine-LOCKED to p64 (see ENGINE_LOCKS) + LLE RSP +
                 // Angrylion (see GAME_RSP_OPTS / GAME_RDP_OPTS).
-                // (v18: 'sm64 ocarina of time' REMOVED from this table -
-                // boot-watch matrix v18 VERIFIED it renders correctly on the
-                // bigrom GlideN64 core (video live in 17s, full brightness);
-                // the old ParaLLEl routing was the thing breaking it. It now
-                // plays on the default engine - faster, and correct.)
+                // (v18: 'sm64 ocarina of time' was REMOVED from this table
+                // because its TITLE + intro rendered on the bigrom GlideN64
+                // core - but v20 rig testing went further: after the intro,
+                // the actual 3D world is a FLAT WHITE SCREEN on m64p
+                // (111 avg luma, 42% pure-white pixels, frozen while frames
+                // advance - reproduced 3x). The v18 check simply never got
+                // past the intro. v20: re-routed + engine-locked to p64,
+                // where the world renders (34fps, village + water + HUD).)
+                'sm64 ocarina of time': 'p64',
+                // v20 user reports ("Sonic adventure 2 models and textures
+                // fully broken"): Super Sonic Adventure 64 renders its title
+                // on m64p GLideN64, then the SELECT FILE screen is a solid
+                // WHITE rectangle (frozen, frames advancing) - verified in the
+                // rig. p64 + Glide64 renders the file select AND the world
+                // (castle tower, Sonic model, 60fps).
+                'super sonic adventure 64': 'p64',
+                // v20: Sonic Adventure 64 (Demo) is BLACK on m64p from the
+                // first frame (title never appears - verified in the rig);
+                // p64 + Glide64 boots straight into Station Square with the
+                // Sonic model, HUD and 59fps.
+                'sonic adventure 64 (demo)': 'p64',
+                'sonic adventure 64 demo': 'p64',
                 'an adventure and a half': 'p64',
                 'balloon slider mania': 'p64',
                 'block mesa 64': 'p64',
@@ -1643,7 +1671,19 @@
                     "super rpg mario 64 a vanilla sm64 rpg esque experience": "p64",
                     "the disaster of brainrot 2 walter s white wet wild adventure": "p64",
                     "the disaster of brainrot 2 walter's white wet wild adventure": "p64",
-                    "tribal tropics": "p64"
+                    "tribal tropics": "p64",
+                    // v20: the three hacks users reported broken in v19. All
+                    // three render menus/intros on m64p GLideN64 but break in
+                    // the actual game (SM64 Ocarina of Time: flat-white 3D
+                    // world after the intro; Super Sonic Adventure 64: white
+                    // SELECT FILE screen; Sonic Adventure 64 Demo: black from
+                    // the first frame). p64 + Glide64 renders all three
+                    // correctly, so they are locked to ParaLLEl - the m64p
+                    // toggle can no longer put them back into the broken state.
+                    "sm64 ocarina of time": "p64",
+                    "super sonic adventure 64": "p64",
+                    "sonic adventure 64 (demo)": "p64",
+                    "sonic adventure 64 demo": "p64"
             };
             var romPathClean0 = (typeof romUrl === 'string')
                 ? romUrl.split('?')[0]
@@ -1974,7 +2014,7 @@
                         ' engine - it is broken on the other one, so switching is disabled. ' +
                         (EMU === 'm64p'
                             ? 'ParaLLEl N64 renders this game at 1/4 of the screen size.'
-                            : 'GlideN64 black-screens and crashes on this rom hack.');
+                            : 'GlideN64 renders this game with a blank white/black screen or corrupted graphics.');
                 } else {
                     engineBtn.addEventListener('click', function () {
                         var next = (EMU === 'm64p') ? 'p64' : 'm64p';
@@ -2990,6 +3030,25 @@
                 window.__KANTASU_RSP = rspP;
                 window.__KANTASU_RDP = rdpP;
             }
+            // v20: WHICH KEYS THE PER-HACK PROFILE MUST WIN. Returning
+            // visitors have a saved EJS settings record from earlier site
+            // versions, and EJS merges that record OVER defaultOptions -
+            // so a stale v18-era value like parallel-n64-rspplugin="auto"
+            // silently defeated the v19 cxd4 LLE RSP profile (the exact
+            // "Mario Adventure 2 still broken" report). These keys are
+            // stripped from the saved record and rewritten with the
+            // profile value below, so the hack always gets the engine
+            // plugin it requires. Every other player setting still wins.
+            var FORCE_OPTS = {};
+            if (EMU === 'm64p') {
+                if (rspP) FORCE_OPTS['mupen64plus-rsp-plugin'] = rspP;
+                if (rdpP) FORCE_OPTS['mupen64plus-rdp-plugin'] = rdpP;
+            } else {
+                if (rspP) FORCE_OPTS['parallel-n64-rspplugin'] = rspP;
+                if (gfxDefault) FORCE_OPTS['parallel-n64-gfxplugin'] = gfxDefault;
+                else if (rdpP) FORCE_OPTS['parallel-n64-gfxplugin'] = rdpP;
+            }
+            window.__KANTASU_FORCE_OPTS = FORCE_OPTS;
             // ===== v19 SETTINGS-FILE FIX (the defaultOptions dead zone) =====
             // EJS writes the core's settings file from getCoreSettings():
             // the saved localStorage record MERGED with defaultOptions - but
@@ -2999,18 +3058,38 @@
             // gfxplugin) only ever worked for players who had opened the
             // settings menu once. Patch the instance method the moment it
             // appears: keep whatever EJS produced, append any defaultOptions
-            // keys it is missing. Saved player settings still win.
+            // keys it is missing. Saved player settings still win - EXCEPT
+            // the per-hack profile keys (v20, see FORCE_OPTS above) and
+            // legacy keys verified broken on this core build.
             (function () {
                 var t0 = Date.now();
                 (function poll() {
                     var e = window.EJS_emulator;
                     if (e && typeof e.getCoreSettings === 'function') {
                         var orig = e.getCoreSettings.bind(e);
+                        function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
                         e.getCoreSettings = function () {
                             var s = orig();
                             var d = window.EJS_defaultOptions || {};
-                            for (var k in d) {
+                            var k;
+                            // legacy keys verified broken on this build:
+                            // GLideN64's threaded renderer deadlocks video
+                            // (v18). It was removed from the defaults, but a
+                            // player who opened Settings before v18 still has
+                            // it in their saved record - strip it.
+                            s = s.replace(/^mupen64plus-ThreadedRenderer\s*=.*$/gmi, '');
+                            // per-hack profile keys: drop the stale saved
+                            // value, re-append the required one below.
+                            var forced = window.__KANTASU_FORCE_OPTS || {};
+                            for (k in forced) {
+                                s = s.replace(new RegExp('^' + escRe(k) + '\\s*=.*$', 'gmi'), '');
+                            }
+                            for (k in d) {
+                                if (forced.hasOwnProperty(k)) continue; // profile value wins below
                                 if (s.indexOf(k) === -1) s += k + ' = "' + d[k] + '"\n';
+                            }
+                            for (k in forced) {
+                                if (s.indexOf(k) === -1) s += k + ' = "' + forced[k] + '"\n';
                             }
                             return s;
                         };
